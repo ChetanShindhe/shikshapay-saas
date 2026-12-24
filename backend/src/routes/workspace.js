@@ -1,0 +1,249 @@
+import { Router } from "express";
+import {
+  INITIAL_TEACHER_SETTINGS,
+  INITIAL_TEACHER_SUBSCRIPTION,
+} from "../data/seedData.js";
+import { requireAuth } from "../middleware/auth.js";
+import { asyncHandler } from "../middleware/errorHandler.js";
+import {
+  AttendanceModel,
+  BatchModel,
+  MandateModel,
+  PaymentModel,
+  PlanModel,
+  StudentModel,
+  TimetableEntryModel,
+  WhatsAppLogModel,
+  stripMongoIds,
+} from "../models/index.js";
+import { getDefaultBillingMonth, getTodayISO } from "../utils/format.js";
+import { ensureDatabaseSeeded, resetDatabaseToSeed } from "../utils/seed.js";
+import { getConfigData, getFullWorkspaceState, setConfigData } from "../utils/storeHelpers.js";
+
+const router = Router();
+
+router.get(
+  "/plans",
+  asyncHandler(async (_req, res) => {
+    await ensureDatabaseSeeded();
+    const plans = await PlanModel.find({}).sort({ price: 1 }).lean();
+    return res.json({ plans: stripMongoIds(plans) });
+  })
+);
+
+router.get(
+  "/state",
+  requireAuth(["teacher", "admin"]),
+  asyncHandler(async (req, res) => {
+    const state = await getFullWorkspaceState(req.user.role === "admin");
+    return res.json(state);
+  })
+);
+
+router.post(
+  "/reset",
+  requireAuth(["teacher", "admin"]),
+  asyncHandler(async (req, res) => {
+    await resetDatabaseToSeed();
+    const state = await getFullWorkspaceState(req.user.role === "admin");
+    return res.json(state);
+  })
+);
+
+router.patch(
+  "/settings",
+  requireAuth(["teacher", "admin"]),
+  asyncHandler(async (req, res) => {
+    await ensureDatabaseSeeded();
+    const current = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const next = { ...current, ...(req.body ?? {}) };
+    await setConfigData("teacher_settings", next);
+    return res.json({ settings: next });
+  })
+);
+
+router.post(
+  "/subscription",
+  requireAuth(["teacher", "admin"]),
+  asyncHandler(async (req, res) => {
+    await ensureDatabaseSeeded();
+    const { planId, status } = req.body ?? {};
+    const current = await getConfigData("teacher_subscription", INITIAL_TEACHER_SUBSCRIPTION);
+
+    let next = current;
+
+    if (planId) {
+      const plan = await PlanModel.findOne({ id: planId }).lean();
+      if (!plan) {
+        return res.status(404).json({ error: "Plan not found." });
+      }
+      const nextRenewal = new Date();
+      nextRenewal.setMonth(nextRenewal.getMonth() + 1);
+
+      next = {
+        ...current,
+        planId,
+        status: planId === "starter" ? "Trialing" : "Active",
+        renewalDate: nextRenewal.toISOString().slice(0, 10),
+        billingHistory: [
+          {
+            id: `inv-${Date.now()}`,
+            date: getTodayISO(),
+            planName: plan.name,
+            amount: plan.price,
+            status: "Paid",
+          },
+          ...current.billingHistory,
+        ],
+      };
+    } else if (status) {
+      next = { ...current, status };
+    } else {
+      return res.status(400).json({ error: "Provide planId or status to update subscription." });
+    }
+
+    await setConfigData("teacher_subscription", next);
+    return res.json({ subscription: next });
+  })
+);
+
+function buildYearBatchName(name, targetYear) {
+  const cleaned = String(name || "").replace(/\s*\(20\d{2}\)\s*$/i, "").trim();
+  return `${cleaned} (${targetYear})`;
+}
+
+router.post(
+  "/rollover",
+  requireAuth(["teacher", "admin"]),
+  asyncHandler(async (req, res) => {
+    await ensureDatabaseSeeded();
+
+    const currentSettings = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const currentYearNum = Number(currentSettings.academicYear) || new Date().getFullYear();
+    const rawTargetYear =
+      typeof req.body?.targetYear === "string" || typeof req.body?.targetYear === "number"
+        ? String(req.body.targetYear).trim()
+        : String(currentYearNum + 1);
+
+    if (!/^20\d{2}$/.test(rawTargetYear)) {
+      return res.status(400).json({ error: "Enter a valid 4-digit target year (e.g. 2027)." });
+    }
+
+    const mode = req.body?.mode === "carry_forward" ? "carry_forward" : "fresh";
+    const keepScheduleTemplates = req.body?.keepScheduleTemplates !== false;
+    const startBillingMonth =
+      typeof req.body?.startBillingMonth === "string" && req.body.startBillingMonth.trim()
+        ? req.body.startBillingMonth.trim()
+        : getDefaultBillingMonth(rawTargetYear);
+
+    const oldPrefix = currentSettings.receiptPrefix || `RCPT-${currentYearNum}`;
+    const nextReceiptPrefix = /20\d{2}/.test(oldPrefix)
+      ? oldPrefix.replace(/20\d{2}/g, rawTargetYear)
+      : `RCPT-${rawTargetYear}`;
+
+    const today = getTodayISO();
+    const existingBatches = await BatchModel.find({}).sort({ createdAt: 1 }).lean();
+
+    let nextBatchesCount = 0;
+    let nextStudentsCount = 0;
+
+    if (mode === "fresh") {
+      await Promise.all([
+        AttendanceModel.deleteMany({}),
+        PaymentModel.deleteMany({}),
+        MandateModel.deleteMany({}),
+        WhatsAppLogModel.deleteMany({}),
+        StudentModel.deleteMany({}),
+        BatchModel.deleteMany({}),
+      ]);
+
+      if (keepScheduleTemplates && existingBatches.length > 0) {
+        const oldToNewBatchId = new Map();
+        const clonedBatches = existingBatches.map((batch, idx) => {
+          const newId = `batch-${rawTargetYear}-${idx + 1}-${Date.now()}`;
+          oldToNewBatchId.set(batch.id, newId);
+          return {
+            id: newId,
+            name: buildYearBatchName(batch.name, rawTargetYear),
+            subject: batch.subject,
+            grade: batch.grade,
+            timing: batch.timing,
+            teacherName: batch.teacherName,
+            defaultFee: batch.defaultFee,
+            days: Array.isArray(batch.days) && batch.days.length > 0 ? batch.days : ["Mon", "Wed", "Fri", "Sat"],
+            academicYear: rawTargetYear,
+            createdAt: today,
+          };
+        });
+        await BatchModel.insertMany(clonedBatches);
+        nextBatchesCount = clonedBatches.length;
+
+        for (const [oldId, newId] of oldToNewBatchId.entries()) {
+          await TimetableEntryModel.updateMany(
+            { batchId: oldId },
+            { $set: { batchId: newId } }
+          );
+        }
+      } else {
+        await TimetableEntryModel.deleteMany({});
+      }
+    } else {
+      const existingStudents = await StudentModel.find({}).sort({ joinedDate: 1 }).lean();
+      await Promise.all([
+        AttendanceModel.deleteMany({}),
+        WhatsAppLogModel.deleteMany({}),
+      ]);
+
+      for (const batch of existingBatches) {
+        await BatchModel.updateOne(
+          { id: batch.id },
+          {
+            $set: {
+              name: buildYearBatchName(batch.name, rawTargetYear),
+              academicYear: rawTargetYear,
+            },
+          }
+        );
+      }
+      nextBatchesCount = existingBatches.length;
+
+      if (existingStudents.length > 0) {
+        await StudentModel.updateMany({}, { $set: { paymentStatus: "Pending" } });
+        const baseTs = Date.now();
+        const newPayments = existingStudents.map((stu, idx) => ({
+          id: `pay-${rawTargetYear}-${baseTs}-${idx}`,
+          receiptNo: `${nextReceiptPrefix}-${String(baseTs + idx).slice(-6)}`,
+          studentId: stu.id,
+          billingMonth: startBillingMonth,
+          amount: stu.monthlyFee,
+          paymentDate: "-",
+          method: stu.autoPayStatus === "Active" ? "UPI AutoPay" : "UPI Manual",
+          status: "Pending",
+        }));
+        await PaymentModel.insertMany(newPayments);
+        nextStudentsCount = existingStudents.length;
+      }
+    }
+
+    await setConfigData("teacher_settings", {
+      ...currentSettings,
+      academicYear: rawTargetYear,
+      currentBillingMonth: startBillingMonth,
+      receiptPrefix: nextReceiptPrefix,
+    });
+
+    const state = await getFullWorkspaceState(req.user.role === "admin");
+    return res.json({
+      ...state,
+      rolloverSummary: {
+        targetYear: rawTargetYear,
+        mode,
+        batchesCount: nextBatchesCount,
+        studentsCount: nextStudentsCount,
+        startBillingMonth,
+      },
+    });
+  })
+);
+
+export default router;

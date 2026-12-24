@@ -1,0 +1,163 @@
+import { WhatsAppLogModel } from "../models/index.js";
+
+const TEMPLATE_ENV_KEYS = {
+  "Student Absent Alert": "WHATSAPP_TEMPLATE_ABSENT",
+  "Fee Reminder": "WHATSAPP_TEMPLATE_REMINDER",
+  "Payment Confirmation": "WHATSAPP_TEMPLATE_PAYMENT",
+  "AutoPay Mandate Link": "WHATSAPP_TEMPLATE_AUTOPAY",
+};
+
+export function getWhatsAppConfig() {
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
+  const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN || "").trim();
+  const apiVersion = (process.env.WHATSAPP_API_VERSION || "v21.0").trim();
+  const verifyToken = (process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || "").trim();
+  const templateLanguage = (process.env.WHATSAPP_TEMPLATE_LANG || "en").trim();
+
+  return {
+    phoneNumberId,
+    accessToken,
+    apiVersion,
+    verifyToken,
+    templateLanguage,
+    cloudApiConfigured: Boolean(phoneNumberId && accessToken),
+  };
+}
+
+/** Normalizes Indian mobile numbers to E.164 digits without `+` (e.g. `919820411234`). */
+export function formatIndianWhatsAppNumber(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 12 && digits.startsWith("91")) return digits;
+  return digits;
+}
+
+/**
+ * Sends a WhatsApp message via Meta Cloud API when configured in backend/.env,
+ * otherwise falls back gracefully to simulated delivery logging.
+ */
+export async function sendWhatsAppMessage({ toPhone, body, messageType, templateParams = [] }) {
+  const cfg = getWhatsAppConfig();
+  if (!cfg.cloudApiConfigured) {
+    return {
+      provider: "simulated",
+      status: "Delivered",
+    };
+  }
+
+  const recipient = formatIndianWhatsAppNumber(toPhone);
+  if (!recipient || recipient.length < 10) {
+    return {
+      provider: "meta-cloud",
+      status: "Failed",
+      errorDetail: "Invalid recipient phone number.",
+    };
+  }
+
+  const templateEnvKey = TEMPLATE_ENV_KEYS[messageType];
+  const templateName = templateEnvKey ? (process.env[templateEnvKey] || "").trim() : "";
+
+  const payload = templateName
+    ? {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: cfg.templateLanguage },
+          ...(templateParams.length > 0
+            ? {
+                components: [
+                  {
+                    type: "body",
+                    parameters: templateParams.map((text) => ({
+                      type: "text",
+                      text: String(text),
+                    })),
+                  },
+                ],
+              }
+            : {}),
+        },
+      }
+    : {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "text",
+        text: {
+          preview_url: false,
+          body,
+        },
+      };
+
+  try {
+    const endpoint = `https://graph.facebook.com/${cfg.apiVersion}/${cfg.phoneNumberId}/messages`;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const apiErr = data?.error?.message || `Meta WhatsApp API error (${res.status})`;
+      console.warn("[ShikshaPay WhatsApp Cloud API Error]", apiErr);
+      return {
+        provider: "meta-cloud",
+        status: "Failed",
+        errorDetail: apiErr,
+      };
+    }
+
+    const providerMessageId = data?.messages?.[0]?.id;
+    return {
+      provider: "meta-cloud",
+      status: "Sent",
+      ...(providerMessageId ? { providerMessageId } : {}),
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Network error calling WhatsApp Cloud API";
+    console.warn("[ShikshaPay WhatsApp Cloud API Error]", msg);
+    return {
+      provider: "meta-cloud",
+      status: "Failed",
+      errorDetail: msg,
+    };
+  }
+}
+
+export async function createAndSendWhatsAppLog({
+  id,
+  studentId,
+  parentName,
+  parentPhone,
+  messageType,
+  content,
+  timestamp = new Date().toISOString(),
+  templateParams = [],
+}) {
+  const delivery = await sendWhatsAppMessage({
+    toPhone: parentPhone,
+    body: content,
+    messageType,
+    templateParams,
+  });
+
+  const doc = await WhatsAppLogModel.create({
+    id,
+    studentId,
+    parentName,
+    parentPhone,
+    messageType,
+    content,
+    timestamp,
+    ...delivery,
+  });
+
+  return doc.toJSON();
+}

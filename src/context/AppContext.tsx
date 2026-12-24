@@ -1,0 +1,992 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+  AdminPlatformSettings,
+  AdminTeacher,
+  AdminTransaction,
+  AttendanceRecord,
+  AttendanceStatus,
+  AuthUser,
+  Batch,
+  MandateRecord,
+  PaymentRecord,
+  PlanId,
+  Student,
+  SubscriptionPlan,
+  TeacherSettings,
+  TeacherSubscription,
+  TimetableEntry,
+  UserRole,
+  Weekday,
+  WhatsAppLog,
+  WhatsAppMessageType,
+} from "@/types";
+import {
+  INITIAL_ADMIN_SETTINGS,
+  INITIAL_ADMIN_TEACHERS,
+  INITIAL_ADMIN_TRANSACTIONS,
+  INITIAL_ATTENDANCE,
+  INITIAL_BATCHES,
+  INITIAL_MANDATES,
+  INITIAL_PAYMENTS,
+  INITIAL_STUDENTS,
+  INITIAL_TEACHER_SETTINGS,
+  INITIAL_TEACHER_SUBSCRIPTION,
+  INITIAL_WHATSAPP_LOGS,
+  SUBSCRIPTION_PLANS,
+} from "@/data/mockData";
+import { apiFetch } from "@/lib/api";
+
+export interface ToastItem {
+  id: string;
+  title: string;
+  description?: string;
+  variant?: "success" | "error" | "info" | "warning" | "whatsapp";
+}
+
+interface PersistedState {
+  batches: Batch[];
+  students: Student[];
+  attendance: AttendanceRecord[];
+  payments: PaymentRecord[];
+  mandates: MandateRecord[];
+  timetableEntries: TimetableEntry[];
+  whatsappLogs: WhatsAppLog[];
+  settings: TeacherSettings;
+  subscription: TeacherSubscription;
+  adminTeachers: AdminTeacher[];
+  adminTransactions: AdminTransaction[];
+  plans: SubscriptionPlan[];
+  adminSettings: AdminPlatformSettings;
+}
+
+function getDefaultState(): PersistedState {
+  return {
+    batches: INITIAL_BATCHES,
+    students: INITIAL_STUDENTS,
+    attendance: INITIAL_ATTENDANCE,
+    payments: INITIAL_PAYMENTS,
+    mandates: INITIAL_MANDATES,
+    timetableEntries: [],
+    whatsappLogs: INITIAL_WHATSAPP_LOGS,
+    settings: INITIAL_TEACHER_SETTINGS,
+    subscription: INITIAL_TEACHER_SUBSCRIPTION,
+    adminTeachers: INITIAL_ADMIN_TEACHERS,
+    adminTransactions: INITIAL_ADMIN_TRANSACTIONS,
+    plans: SUBSCRIPTION_PLANS,
+    adminSettings: INITIAL_ADMIN_SETTINGS,
+  };
+}
+
+interface AppContextValue extends PersistedState {
+  hydrated: boolean;
+  authLoading: boolean;
+  stateLoading: boolean;
+  user: AuthUser | null;
+  dbError: string | null;
+  realtimeConnected: boolean;
+  toasts: ToastItem[];
+  showToast: (toast: Omit<ToastItem, "id">) => void;
+  dismissToast: (id: string) => void;
+  refreshState: () => Promise<void>;
+  resetDemoData: () => Promise<void>;
+  rolloverAcademicYear: (input: {
+    targetYear: string;
+    mode: "fresh" | "carry_forward";
+    keepScheduleTemplates: boolean;
+    startBillingMonth?: string;
+  }) => Promise<boolean>;
+
+  // Auth
+  login: (input: {
+    emailOrPhone: string;
+    password: string;
+    expectedRole?: UserRole;
+  }) => Promise<AuthUser>;
+  registerAccount: (input: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    instituteName: string;
+    city?: string;
+  }) => Promise<AuthUser>;
+  logout: () => Promise<void>;
+
+  // Student CRUD
+  addStudent: (input: Omit<Student, "id" | "slug" | "joinedDate">) => Promise<Student | null>;
+  updateStudent: (id: string, patch: Partial<Student>) => Promise<void>;
+  deleteStudent: (id: string) => Promise<void>;
+
+  // Batch CRUD
+  addBatch: (input: Omit<Batch, "id" | "createdAt">) => Promise<Batch | null>;
+  updateBatch: (id: string, patch: Partial<Batch>) => Promise<void>;
+  deleteBatch: (id: string) => Promise<void>;
+
+  // Manual Weekly Timetable CRUD
+  addTimetableEntries: (
+    input: Omit<TimetableEntry, "id" | "day" | "createdAt"> & { days: Weekday[] }
+  ) => Promise<TimetableEntry[] | null>;
+  updateTimetableEntry: (
+    id: string,
+    patch: Partial<TimetableEntry>
+  ) => Promise<TimetableEntry | null>;
+  deleteTimetableEntry: (id: string) => Promise<boolean>;
+  clearTimetableEntries: () => Promise<boolean>;
+  importBatchesToTimetable: (
+    replace?: boolean
+  ) => Promise<{ entries: TimetableEntry[]; addedCount: number } | null>;
+
+  // Attendance
+  submitBatchAttendance: (
+    batchId: string,
+    date: string,
+    statuses: Record<string, AttendanceStatus>,
+    alreadyNotifiedStudentIds?: string[]
+  ) => Promise<{ presentCount: number; absentCount: number; sentLogs: WhatsAppLog[] }>;
+
+  // Payments
+  markPaymentPaid: (
+    paymentId: string,
+    method?: PaymentRecord["method"],
+    transactionRef?: string
+  ) => Promise<boolean>;
+  sendFeeReminder: (studentId: string, amount: number) => Promise<void>;
+
+  // AutoPay Mandates
+  generateMandateLink: (
+    studentId: string,
+    monthlyAmount: number,
+    billingDate: number
+  ) => Promise<{ mandate: MandateRecord; portalPath: string } | null>;
+  updateMandateStatus: (
+    mandateId: string,
+    status: MandateRecord["status"],
+    upiHandle?: string
+  ) => Promise<void>;
+
+  // WhatsApp
+  sendWhatsAppSimulation: (
+    studentId: string,
+    messageType: WhatsAppMessageType,
+    customContent?: string
+  ) => Promise<WhatsAppLog | null>;
+
+  // Settings & Subscription
+  updateSettings: (patch: Partial<TeacherSettings>) => Promise<boolean>;
+  upgradeSubscription: (planId: PlanId) => Promise<void>;
+  toggleSubscriptionStatus: (status: TeacherSubscription["status"]) => Promise<void>;
+
+  // Super Admin
+  toggleAdminTeacherStatus: (teacherId: string) => Promise<void>;
+  updatePlanDetails: (planId: PlanId, patch: Partial<SubscriptionPlan>) => Promise<void>;
+  updateAdminSettings: (patch: Partial<AdminPlatformSettings>) => Promise<void>;
+}
+
+const AppContext = createContext<AppContextValue | undefined>(undefined);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<PersistedState>(getDefaultState);
+  const [hydrated, setHydrated] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [stateLoading, setStateLoading] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [dbError, setDbError] = useState<string | null>(null);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const showToast = useCallback((toast: Omit<ToastItem, "id">) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev, { ...toast, id }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4200);
+  }, []);
+
+  const reportError = useCallback(
+    (err: unknown, fallbackTitle = "Action failed") => {
+      const message = err instanceof Error ? err.message : "Unexpected error";
+      showToast({ title: fallbackTitle, description: message, variant: "error" });
+    },
+    [showToast]
+  );
+
+  const refreshState = useCallback(async () => {
+    setStateLoading(true);
+    try {
+      const data = await apiFetch<PersistedState>("/api/state");
+      setState((prev) => ({ ...prev, ...data }));
+      setDbError(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to load workspace from MongoDB Atlas";
+      setDbError(msg);
+    } finally {
+      setStateLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrap() {
+      try {
+        const plansPromise = apiFetch<{ plans: SubscriptionPlan[] }>("/api/plans").catch(
+          () => null
+        );
+        const mePromise = apiFetch<{ user: AuthUser | null }>("/api/auth/me").catch(() => ({
+          user: null,
+        }));
+
+        const [plansRes, meRes] = await Promise.all([plansPromise, mePromise]);
+        if (!active) return;
+
+        if (plansRes?.plans?.length) {
+          setState((prev) => ({ ...prev, plans: plansRes.plans }));
+        }
+
+        setUser(meRes.user);
+        if (meRes.user) {
+          await refreshState();
+        }
+      } finally {
+        if (active) {
+          setAuthLoading(false);
+          setHydrated(true);
+        }
+      }
+    }
+
+    bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [refreshState]);
+
+  useEffect(() => {
+    if (!user || typeof EventSource === "undefined") {
+      setRealtimeConnected(false);
+      return;
+    }
+
+    const source = new EventSource("/api/payments/stream");
+
+    const onConnected = () => setRealtimeConnected(true);
+    const onPayment = (event: MessageEvent) => {
+      try {
+        const data = JSON.parse(event.data) as {
+          studentId?: string;
+          payment?: PaymentRecord;
+          student?: Student | null;
+        };
+        const incoming = data.payment;
+        if (!incoming) return;
+
+        let studentName = data.student?.name ?? "Student";
+        setState((prev) => {
+          const matchedStudent = prev.students.find((s) => s.id === incoming.studentId);
+          if (matchedStudent) studentName = matchedStudent.name;
+          const exists = prev.payments.some((p) => p.id === incoming.id);
+          return {
+            ...prev,
+            payments: exists
+              ? prev.payments.map((p) => (p.id === incoming.id ? incoming : p))
+              : [incoming, ...prev.payments],
+            students: prev.students.map((s) =>
+              s.id === incoming.studentId
+                ? { ...s, paymentStatus: data.student?.paymentStatus ?? incoming.status }
+                : s
+            ),
+          };
+        });
+
+        if (incoming.status === "Paid") {
+          showToast({
+            title: "Real-time UPI Payment Received!",
+            description: `${studentName} • ${incoming.method} (${incoming.transactionRef ?? incoming.receiptNo})`,
+            variant: "success",
+          });
+        }
+      } catch {
+        // Ignore malformed SSE frames
+      }
+    };
+
+    source.addEventListener("connected", onConnected);
+    source.addEventListener("payment", onPayment);
+    source.onerror = () => {
+      setRealtimeConnected(false);
+    };
+
+    return () => {
+      setRealtimeConnected(false);
+      source.removeEventListener("connected", onConnected);
+      source.removeEventListener("payment", onPayment);
+      source.close();
+    };
+  }, [user, showToast]);
+
+  const login = useCallback(
+    async (input: { emailOrPhone: string; password: string; expectedRole?: UserRole }) => {
+      const res = await apiFetch<{ user: AuthUser }>("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      setUser(res.user);
+      setDbError(null);
+      await refreshState();
+      return res.user;
+    },
+    [refreshState]
+  );
+
+  const registerAccount = useCallback(
+    async (input: {
+      name: string;
+      email: string;
+      phone: string;
+      password: string;
+      instituteName: string;
+      city?: string;
+    }) => {
+      const res = await apiFetch<{ user: AuthUser }>("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      setUser(res.user);
+      setDbError(null);
+      await refreshState();
+      return res.user;
+    },
+    [refreshState]
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Clear local session state even if network fails
+    }
+    setUser(null);
+    setState(getDefaultState());
+  }, []);
+
+  const resetDemoData = useCallback(async () => {
+    try {
+      const data = await apiFetch<PersistedState>("/api/reset", { method: "POST" });
+      setState((prev) => ({ ...prev, ...data }));
+      setDbError(null);
+      showToast({
+        title: "Database reset",
+        description: "MongoDB Atlas demo records restored to defaults.",
+        variant: "info",
+      });
+    } catch (err) {
+      reportError(err, "Failed to reset demo data");
+    }
+  }, [showToast, reportError]);
+
+  const rolloverAcademicYear = useCallback(
+    async (input: {
+      targetYear: string;
+      mode: "fresh" | "carry_forward";
+      keepScheduleTemplates: boolean;
+      startBillingMonth?: string;
+    }): Promise<boolean> => {
+      try {
+        const data = await apiFetch<PersistedState>("/api/rollover", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+        setState((prev) => ({ ...prev, ...data }));
+        setDbError(null);
+        return true;
+      } catch (err) {
+        reportError(err, "Could not complete new-year rollover");
+        return false;
+      }
+    },
+    [reportError]
+  );
+
+  const addStudent = useCallback(
+    async (input: Omit<Student, "id" | "slug" | "joinedDate">): Promise<Student | null> => {
+      try {
+        const res = await apiFetch<{
+          student: Student;
+          payment: PaymentRecord;
+          mandate: MandateRecord | null;
+        }>("/api/students", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+        setState((prev) => ({
+          ...prev,
+          students: [res.student, ...prev.students],
+          payments: [res.payment, ...prev.payments],
+          mandates: res.mandate ? [res.mandate, ...prev.mandates] : prev.mandates,
+        }));
+        return res.student;
+      } catch (err) {
+        reportError(err, "Could not add student");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const updateStudent = useCallback(
+    async (id: string, patch: Partial<Student>) => {
+      try {
+        const res = await apiFetch<{ student: Student }>(`/api/students/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        });
+        setState((prev) => ({
+          ...prev,
+          students: prev.students.map((s) => (s.id === id ? res.student : s)),
+        }));
+      } catch (err) {
+        reportError(err, "Could not update student");
+      }
+    },
+    [reportError]
+  );
+
+  const deleteStudent = useCallback(
+    async (id: string) => {
+      try {
+        await apiFetch(`/api/students/${id}`, { method: "DELETE" });
+        setState((prev) => ({
+          ...prev,
+          students: prev.students.filter((s) => s.id !== id),
+          attendance: prev.attendance.filter((a) => a.studentId !== id),
+          payments: prev.payments.filter((p) => p.studentId !== id),
+          mandates: prev.mandates.filter((m) => m.studentId !== id),
+        }));
+      } catch (err) {
+        reportError(err, "Could not delete student");
+      }
+    },
+    [reportError]
+  );
+
+  const addBatch = useCallback(
+    async (input: Omit<Batch, "id" | "createdAt">): Promise<Batch | null> => {
+      try {
+        const res = await apiFetch<{ batch: Batch }>("/api/batches", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+        setState((prev) => ({
+          ...prev,
+          batches: [res.batch, ...prev.batches],
+        }));
+        return res.batch;
+      } catch (err) {
+        reportError(err, "Could not create batch");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const updateBatch = useCallback(
+    async (id: string, patch: Partial<Batch>) => {
+      try {
+        const res = await apiFetch<{ batch: Batch }>(`/api/batches/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        });
+        setState((prev) => ({
+          ...prev,
+          batches: prev.batches.map((b) => (b.id === id ? res.batch : b)),
+        }));
+      } catch (err) {
+        reportError(err, "Could not update batch");
+      }
+    },
+    [reportError]
+  );
+
+  const deleteBatch = useCallback(
+    async (id: string) => {
+      try {
+        await apiFetch(`/api/batches/${id}`, { method: "DELETE" });
+        setState((prev) => ({
+          ...prev,
+          batches: prev.batches.filter((b) => b.id !== id),
+        }));
+      } catch (err) {
+        reportError(err, "Could not delete batch");
+      }
+    },
+    [reportError]
+  );
+
+  const addTimetableEntries = useCallback(
+    async (
+      input: Omit<TimetableEntry, "id" | "day" | "createdAt"> & { days: Weekday[] }
+    ): Promise<TimetableEntry[] | null> => {
+      try {
+        const res = await apiFetch<{ entries: TimetableEntry[] }>("/api/timetable", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+        setState((prev) => ({
+          ...prev,
+          timetableEntries: [...prev.timetableEntries, ...res.entries],
+        }));
+        return res.entries;
+      } catch (err) {
+        reportError(err, "Could not add timetable slot");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const updateTimetableEntry = useCallback(
+    async (id: string, patch: Partial<TimetableEntry>): Promise<TimetableEntry | null> => {
+      try {
+        const res = await apiFetch<{ entry: TimetableEntry }>(`/api/timetable/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        });
+        setState((prev) => ({
+          ...prev,
+          timetableEntries: prev.timetableEntries.map((item) =>
+            item.id === id ? res.entry : item
+          ),
+        }));
+        return res.entry;
+      } catch (err) {
+        reportError(err, "Could not update timetable slot");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const deleteTimetableEntry = useCallback(
+    async (id: string): Promise<boolean> => {
+      try {
+        await apiFetch(`/api/timetable/${id}`, { method: "DELETE" });
+        setState((prev) => ({
+          ...prev,
+          timetableEntries: prev.timetableEntries.filter((item) => item.id !== id),
+        }));
+        return true;
+      } catch (err) {
+        reportError(err, "Could not delete timetable slot");
+        return false;
+      }
+    },
+    [reportError]
+  );
+
+  const clearTimetableEntries = useCallback(async (): Promise<boolean> => {
+    try {
+      await apiFetch("/api/timetable", { method: "DELETE" });
+      setState((prev) => ({
+        ...prev,
+        timetableEntries: [],
+      }));
+      return true;
+    } catch (err) {
+      reportError(err, "Could not clear manual timetable");
+      return false;
+    }
+  }, [reportError]);
+
+  const importBatchesToTimetable = useCallback(
+    async (
+      replace = false
+    ): Promise<{ entries: TimetableEntry[]; addedCount: number } | null> => {
+      try {
+        const res = await apiFetch<{ entries: TimetableEntry[]; addedCount: number }>(
+          "/api/timetable/import-batches",
+          {
+            method: "POST",
+            body: JSON.stringify({ replace }),
+          }
+        );
+        setState((prev) => ({
+          ...prev,
+          timetableEntries: res.entries,
+        }));
+        return res;
+      } catch (err) {
+        reportError(err, "Could not import batches into timetable");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const submitBatchAttendance = useCallback(
+    async (
+      batchId: string,
+      date: string,
+      statuses: Record<string, AttendanceStatus>,
+      alreadyNotifiedStudentIds?: string[]
+    ) => {
+      try {
+        const res = await apiFetch<{
+          records: AttendanceRecord[];
+          presentCount: number;
+          absentCount: number;
+          sentLogs: WhatsAppLog[];
+          whatsappUsedThisMonth: number;
+        }>("/api/attendance", {
+          method: "POST",
+          body: JSON.stringify({ batchId, date, statuses, alreadyNotifiedStudentIds }),
+        });
+
+        setState((prev) => {
+          const filteredAttendance = prev.attendance.filter(
+            (a) => !(a.batchId === batchId && a.date === date)
+          );
+          return {
+            ...prev,
+            attendance: [...res.records, ...filteredAttendance],
+            whatsappLogs: [...res.sentLogs, ...prev.whatsappLogs],
+            subscription: {
+              ...prev.subscription,
+              whatsappUsedThisMonth: res.whatsappUsedThisMonth,
+            },
+          };
+        });
+
+        return {
+          presentCount: res.presentCount,
+          absentCount: res.absentCount,
+          sentLogs: res.sentLogs,
+        };
+      } catch (err) {
+        reportError(err, "Failed to submit attendance");
+        return { presentCount: 0, absentCount: 0, sentLogs: [] };
+      }
+    },
+    [reportError]
+  );
+
+  const markPaymentPaid = useCallback(
+    async (
+      paymentId: string,
+      method: PaymentRecord["method"] = "UPI Manual",
+      transactionRef?: string
+    ) => {
+      try {
+        const res = await apiFetch<{ payment: PaymentRecord; log: WhatsAppLog | null }>(
+          `/api/payments/${paymentId}/mark-paid`,
+          {
+            method: "POST",
+            body: JSON.stringify({ method, transactionRef }),
+          }
+        );
+
+        setState((prev) => ({
+          ...prev,
+          payments: prev.payments.map((p) => (p.id === paymentId ? res.payment : p)),
+          students: prev.students.map((s) =>
+            s.id === res.payment.studentId ? { ...s, paymentStatus: "Paid" } : s
+          ),
+          whatsappLogs: res.log ? [res.log, ...prev.whatsappLogs] : prev.whatsappLogs,
+            subscription: res.log
+              ? {
+                  ...prev.subscription,
+                  whatsappUsedThisMonth: prev.subscription.whatsappUsedThisMonth + 1,
+                }
+              : prev.subscription,
+        }));
+        return true;
+      } catch (err) {
+        reportError(err, "Could not mark payment as paid");
+        return false;
+      }
+    },
+    [reportError]
+  );
+
+  const sendFeeReminder = useCallback(
+    async (studentId: string, amount: number) => {
+      try {
+        const res = await apiFetch<{ log: WhatsAppLog; whatsappUsedThisMonth: number }>(
+          "/api/payments/remind",
+          {
+            method: "POST",
+            body: JSON.stringify({ studentId, amount }),
+          }
+        );
+        setState((prev) => ({
+          ...prev,
+          whatsappLogs: [res.log, ...prev.whatsappLogs],
+          subscription: {
+            ...prev.subscription,
+            whatsappUsedThisMonth: res.whatsappUsedThisMonth,
+          },
+        }));
+      } catch (err) {
+        reportError(err, "Could not send reminder");
+      }
+    },
+    [reportError]
+  );
+
+  const generateMandateLink = useCallback(
+    async (studentId: string, monthlyAmount: number, billingDate: number) => {
+      try {
+        const res = await apiFetch<{
+          mandate: MandateRecord;
+          portalPath: string;
+          log: WhatsAppLog;
+        }>("/api/mandates/generate", {
+          method: "POST",
+          body: JSON.stringify({ studentId, monthlyAmount, billingDate }),
+        });
+
+        setState((prev) => {
+          const exists = prev.mandates.some((m) => m.studentId === studentId);
+          return {
+            ...prev,
+            mandates: exists
+              ? prev.mandates.map((m) => (m.studentId === studentId ? res.mandate : m))
+              : [res.mandate, ...prev.mandates],
+            students: prev.students.map((s) =>
+              s.id === studentId
+                ? {
+                    ...s,
+                    autoPayStatus: "Pending",
+                    mandateId: res.mandate.mandateId,
+                    monthlyFee: monthlyAmount,
+                    billingDate,
+                  }
+                : s
+            ),
+            whatsappLogs: [res.log, ...prev.whatsappLogs],
+          };
+        });
+
+        return { mandate: res.mandate, portalPath: res.portalPath };
+      } catch (err) {
+        reportError(err, "Failed to generate AutoPay link");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const updateMandateStatus = useCallback(
+    async (mandateId: string, status: MandateRecord["status"], upiHandle?: string) => {
+      try {
+        const res = await apiFetch<{ mandate: MandateRecord }>(`/api/mandates/${mandateId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status, upiHandle }),
+        });
+        setState((prev) => ({
+          ...prev,
+          mandates: prev.mandates.map((m) => (m.id === mandateId ? res.mandate : m)),
+          students: prev.students.map((s) =>
+            s.id === res.mandate.studentId ? { ...s, autoPayStatus: status } : s
+          ),
+        }));
+      } catch (err) {
+        reportError(err, "Could not update mandate");
+      }
+    },
+    [reportError]
+  );
+
+  const sendWhatsAppSimulation = useCallback(
+    async (
+      studentId: string,
+      messageType: WhatsAppMessageType,
+      customContent?: string
+    ): Promise<WhatsAppLog | null> => {
+      try {
+        const res = await apiFetch<{ log: WhatsAppLog; whatsappUsedThisMonth: number }>(
+          "/api/whatsapp/send",
+          {
+            method: "POST",
+            body: JSON.stringify({ studentId, messageType, customContent }),
+          }
+        );
+        setState((prev) => ({
+          ...prev,
+          whatsappLogs: [res.log, ...prev.whatsappLogs],
+          subscription: {
+            ...prev.subscription,
+            whatsappUsedThisMonth: res.whatsappUsedThisMonth,
+          },
+        }));
+        return res.log;
+      } catch (err) {
+        reportError(err, "Could not send WhatsApp alert");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const updateSettings = useCallback(
+    async (patch: Partial<TeacherSettings>) => {
+      try {
+        const res = await apiFetch<{ settings: TeacherSettings }>("/api/settings", {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        });
+        setState((prev) => ({ ...prev, settings: res.settings }));
+        return true;
+      } catch (err) {
+        reportError(err, "Could not save settings");
+        return false;
+      }
+    },
+    [reportError]
+  );
+
+  const upgradeSubscription = useCallback(
+    async (planId: PlanId) => {
+      try {
+        const res = await apiFetch<{ subscription: TeacherSubscription }>("/api/subscription", {
+          method: "POST",
+          body: JSON.stringify({ planId }),
+        });
+        setState((prev) => ({ ...prev, subscription: res.subscription }));
+      } catch (err) {
+        reportError(err, "Could not update plan");
+      }
+    },
+    [reportError]
+  );
+
+  const toggleSubscriptionStatus = useCallback(
+    async (status: TeacherSubscription["status"]) => {
+      try {
+        const res = await apiFetch<{ subscription: TeacherSubscription }>("/api/subscription", {
+          method: "POST",
+          body: JSON.stringify({ status }),
+        });
+        setState((prev) => ({ ...prev, subscription: res.subscription }));
+      } catch (err) {
+        reportError(err, "Could not update subscription status");
+      }
+    },
+    [reportError]
+  );
+
+  const toggleAdminTeacherStatus = useCallback(
+    async (teacherId: string) => {
+      try {
+        const res = await apiFetch<{ teacher: AdminTeacher }>(
+          `/api/admin/teachers/${teacherId}`,
+          { method: "PATCH" }
+        );
+        setState((prev) => ({
+          ...prev,
+          adminTeachers: prev.adminTeachers.map((t) => (t.id === teacherId ? res.teacher : t)),
+        }));
+      } catch (err) {
+        reportError(err, "Could not update teacher status");
+      }
+    },
+    [reportError]
+  );
+
+  const updatePlanDetails = useCallback(
+    async (planId: PlanId, patch: Partial<SubscriptionPlan>) => {
+      try {
+        const res = await apiFetch<{ plan: SubscriptionPlan }>(`/api/admin/plans/${planId}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        });
+        setState((prev) => ({
+          ...prev,
+          plans: prev.plans.map((p) => (p.id === planId ? res.plan : p)),
+        }));
+      } catch (err) {
+        reportError(err, "Could not update plan");
+      }
+    },
+    [reportError]
+  );
+
+  const updateAdminSettings = useCallback(
+    async (patch: Partial<AdminPlatformSettings>) => {
+      try {
+        const res = await apiFetch<{ adminSettings: AdminPlatformSettings }>(
+          "/api/admin/settings",
+          {
+            method: "PATCH",
+            body: JSON.stringify(patch),
+          }
+        );
+        setState((prev) => ({ ...prev, adminSettings: res.adminSettings }));
+      } catch (err) {
+        reportError(err, "Could not update platform settings");
+      }
+    },
+    [reportError]
+  );
+
+  return (
+    <AppContext.Provider
+      value={{
+        ...state,
+        hydrated,
+        authLoading,
+        stateLoading,
+        user,
+        dbError,
+        realtimeConnected,
+        toasts,
+        showToast,
+        dismissToast,
+        refreshState,
+        resetDemoData,
+        rolloverAcademicYear,
+        login,
+        registerAccount,
+        logout,
+        addStudent,
+        updateStudent,
+        deleteStudent,
+        addBatch,
+        updateBatch,
+        deleteBatch,
+        addTimetableEntries,
+        updateTimetableEntry,
+        deleteTimetableEntry,
+        clearTimetableEntries,
+        importBatchesToTimetable,
+        submitBatchAttendance,
+        markPaymentPaid,
+        sendFeeReminder,
+        generateMandateLink,
+        updateMandateStatus,
+        sendWhatsAppSimulation,
+        updateSettings,
+        upgradeSubscription,
+        toggleSubscriptionStatus,
+        toggleAdminTeacherStatus,
+        updatePlanDetails,
+        updateAdminSettings,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error("useApp must be used inside AppProvider");
+  }
+  return ctx;
+}
