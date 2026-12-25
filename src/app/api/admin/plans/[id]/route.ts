@@ -21,7 +21,7 @@ export async function PATCH(
     delete patch.id;
 
     const updated = await PlanModel.findOneAndUpdate(
-      { id: params.id },
+      { _id: params.id },
       { $set: patch },
       { new: true }
     );
