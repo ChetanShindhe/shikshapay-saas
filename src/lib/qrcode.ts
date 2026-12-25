@@ -89,7 +89,8 @@ function encodeDataCodewords(bytes: Uint8Array, spec: VersionSpec): Uint8Array {
 
   pushBits(0b0100, 4);
   pushBits(bytes.length, spec.version <= 9 ? 8 : 16);
-  for (const b of bytes) {
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
     pushBits(b, 8);
   }
 

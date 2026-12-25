@@ -111,7 +111,7 @@ export default function ParentActionPortalPage() {
       setPortalData(data);
       setUpiInput(
         data.mandate?.upiHandle ??
-          `${data.student.parentName.toLowerCase().replace(/\s+/g, ".")}${UPI_APP_OPTIONS[0].defaultSuffix}`
+        `${data.student.parentName.toLowerCase().replace(/\s+/g, ".")}${UPI_APP_OPTIONS[0].defaultSuffix}`
       );
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Could not load parent portal.");
@@ -179,7 +179,7 @@ export default function ParentActionPortalPage() {
   }, [attendance, attendanceMonth]);
 
   const monthlyStats = useMemo(() => {
-    if (!student) return { total: 0, attended: 0, absent: 0, percentage: null };
+    if (!student) return { total: 0, attended: 0, absent: 0, percentage: null, firstClassDate: null };
     return computeStudentAttendanceStats(student.id, attendance, {
       monthKey: attendanceMonth,
     });
@@ -376,13 +376,13 @@ export default function ParentActionPortalPage() {
       setPortalData((prev) =>
         prev
           ? {
-              ...prev,
-              student: res.student,
-              mandate: res.mandate,
-              switcherStudents: prev.switcherStudents.map((s) =>
-                s.id === res.student.id ? { ...s, autoPayStatus: res.student.autoPayStatus } : s
-              ),
-            }
+            ...prev,
+            student: res.student,
+            mandate: res.mandate,
+            switcherStudents: prev.switcherStudents.map((s) =>
+              s.id === res.student.id ? { ...s, autoPayStatus: res.student.autoPayStatus } : s
+            ),
+          }
           : prev
       );
       setAutoPayModalOpen(false);
@@ -485,9 +485,8 @@ export default function ParentActionPortalPage() {
             <div className="space-y-1.5 text-center sm:text-left">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    liveSynced ? "animate-pulse bg-emerald-500" : "bg-teal-500"
-                  }`}
+                  className={`h-1.5 w-1.5 rounded-full ${liveSynced ? "animate-pulse bg-emerald-500" : "bg-teal-500"
+                    }`}
                 />
                 {liveSynced ? "Realtime QR Sync Active" : "Live UPI QR Ready"}
               </div>
@@ -541,11 +540,10 @@ export default function ParentActionPortalPage() {
             <button
               type="button"
               onClick={() => setAutoPayModalOpen(true)}
-              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-sm transition-colors ${
-                student.autoPayStatus === "Active"
-                  ? "border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
-                  : "bg-teal-600 text-white hover:bg-teal-700"
-              }`}
+              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-sm transition-colors ${student.autoPayStatus === "Active"
+                ? "border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+                : "bg-teal-600 text-white hover:bg-teal-700"
+                }`}
             >
               <IndianRupee className="h-4 w-4" />
               {student.autoPayStatus === "Active" ? "Update UPI AutoPay" : "Approve AutoPay"}
@@ -775,11 +773,10 @@ export default function ParentActionPortalPage() {
                       const base = upiInput.split("@")[0] || "parent";
                       setUpiInput(`${base}${app.defaultSuffix}`);
                     }}
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all ${
-                      active
-                        ? "border-teal-600 bg-teal-50 text-teal-800"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all ${active
+                      ? "border-teal-600 bg-teal-50 text-teal-800"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
                   >
                     <Smartphone className="h-4 w-4 text-teal-600" />
                     {app.name}
@@ -883,18 +880,16 @@ export default function ParentActionPortalPage() {
                 <button
                   type="button"
                   onClick={() => setQrTab("dynamic")}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    qrTab === "dynamic" ? "bg-white text-navy-900 shadow-sm" : "text-slate-600"
-                  }`}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${qrTab === "dynamic" ? "bg-white text-navy-900 shadow-sm" : "text-slate-600"
+                    }`}
                 >
                   Amount QR ({formatINR(payableAmount)})
                 </button>
                 <button
                   type="button"
                   onClick={() => setQrTab("uploaded")}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    qrTab === "uploaded" ? "bg-white text-navy-900 shadow-sm" : "text-slate-600"
-                  }`}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${qrTab === "uploaded" ? "bg-white text-navy-900 shadow-sm" : "text-slate-600"
+                    }`}
                 >
                   PhonePe Sticker QR
                 </button>
@@ -930,11 +925,10 @@ export default function ParentActionPortalPage() {
               <button
                 type="button"
                 onClick={() => setPayeeMode("upiId")}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  payeeMode === "upiId"
-                    ? "border-teal-600 bg-teal-50 text-teal-800"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${payeeMode === "upiId"
+                  ? "border-teal-600 bg-teal-50 text-teal-800"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
               >
                 Institute UPI ID
               </button>
@@ -942,11 +936,10 @@ export default function ParentActionPortalPage() {
                 <button
                   type="button"
                   onClick={() => setPayeeMode("upiNumber")}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    payeeMode === "upiNumber"
-                      ? "border-teal-600 bg-teal-50 text-teal-800"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  }`}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${payeeMode === "upiNumber"
+                    ? "border-teal-600 bg-teal-50 text-teal-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
                 >
                   UPI No: {instituteSettings.upiNumber}
                 </button>
@@ -954,11 +947,10 @@ export default function ParentActionPortalPage() {
               <button
                 type="button"
                 onClick={() => setPayeeMode("manual")}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  payeeMode === "manual"
-                    ? "border-teal-600 bg-teal-50 text-teal-800"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${payeeMode === "manual"
+                  ? "border-teal-600 bg-teal-50 text-teal-800"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
               >
                 Enter UPI Number Manually
               </button>
@@ -983,11 +975,10 @@ export default function ParentActionPortalPage() {
                     key={app.id}
                     type="button"
                     onClick={() => setPayApp(app)}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all ${
-                      active
-                        ? app.badgeClass
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
+                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all ${active
+                      ? app.badgeClass
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
                   >
                     <Smartphone className="h-4 w-4" />
                     {app.name}
