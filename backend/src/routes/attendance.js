@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { INITIAL_TEACHER_SETTINGS } from "../data/seedData.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import {
@@ -12,7 +11,12 @@ import {
 import { formatIndianDate } from "../utils/format.js";
 import { buildAbsentAlertContent, getCumulativeAttendanceMap } from "../utils/attendanceStats.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
-import { getConfigData, incrementWhatsAppUsage } from "../utils/storeHelpers.js";
+import {
+  buildOwnerFilter,
+  getTeacherSettings,
+  getWorkspaceOwnerId,
+  incrementWhatsAppUsage,
+} from "../utils/storeHelpers.js";
 import { sendWhatsAppMessage } from "../utils/whatsappSender.js";
 
 const router = Router();
@@ -20,9 +24,12 @@ router.use(requireAuth(["teacher", "admin"]));
 
 router.get(
   "/",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
-    const docs = await AttendanceModel.find({}).sort({ date: -1 }).lean();
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const docs = await AttendanceModel.find(buildOwnerFilter(ownerId))
+      .sort({ date: -1 })
+      .lean();
     return res.json({ attendance: stripMongoIds(docs) });
   })
 );
@@ -32,6 +39,8 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const ownerFilter = buildOwnerFilter(ownerId);
     const batchId = req.body?.batchId?.trim();
     const date = req.body?.date?.trim();
     const statuses = req.body?.statuses ?? {};
@@ -41,9 +50,9 @@ router.post(
     }
 
     const [batch, batchStudents, settings] = await Promise.all([
-      BatchModel.findOne({ id: batchId }).lean(),
-      StudentModel.find({ batchId }).lean(),
-      getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS),
+      BatchModel.findOne({ id: batchId, ...ownerFilter }).lean(),
+      StudentModel.find({ batchId, ...ownerFilter }).lean(),
+      getTeacherSettings(req.user),
     ]);
 
     const nowIso = new Date().toISOString();
@@ -53,6 +62,7 @@ router.post(
       const st = statuses[stu.id] || "Present";
       return {
         id: `att-${date}-${stu.id}`,
+        ownerId,
         date,
         batchId,
         studentId: stu.id,
@@ -70,11 +80,13 @@ router.post(
             update: {
               $setOnInsert: {
                 id: rec.id,
+                ownerId: rec.ownerId,
                 date: rec.date,
                 batchId: rec.batchId,
                 studentId: rec.studentId,
               },
               $set: {
+                ownerId: rec.ownerId,
                 status: rec.status,
                 markedAt: rec.markedAt,
                 notifiedParent: rec.notifiedParent,
@@ -126,6 +138,7 @@ router.post(
             });
             return {
               id: `wa-${Date.now()}-${idx}`,
+              ownerId,
               studentId: stu.id,
               parentName: stu.parentName,
               parentPhone: stu.parentPhone,
@@ -141,8 +154,12 @@ router.post(
     if (sentLogs.length > 0) {
       await WhatsAppLogModel.insertMany(sentLogs);
     }
-    const whatsappUsedThisMonth = await incrementWhatsAppUsage(sentLogs.length);
-    const savedRecords = await AttendanceModel.find({ batchId, date }).lean();
+    const whatsappUsedThisMonth = await incrementWhatsAppUsage(sentLogs.length, ownerId);
+    const savedRecords = await AttendanceModel.find({
+      batchId,
+      date,
+      ...ownerFilter,
+    }).lean();
 
     return res.json({
       records: stripMongoIds(savedRecords),

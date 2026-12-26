@@ -175,21 +175,21 @@ export function AttendancePercentageBoard() {
         />
         <StatCard
           title="Total Classes"
-          value={totals.totalClasses}
-          subtitle={`Across ${rows.length} students`}
+          value={totals.totalClasses > 0 ? totals.totalClasses : "—"}
+          subtitle={rows.length > 0 ? `Across ${rows.length} students` : "No students yet"}
           icon={Layers}
           tone="navy"
         />
         <StatCard
           title="Classes Attended"
-          value={totals.totalAttended}
+          value={totals.totalClasses > 0 ? totals.totalAttended : "—"}
           subtitle="Present entries"
           icon={UserCheck}
           tone="emerald"
         />
         <StatCard
           title="Classes Absent"
-          value={totals.totalAbsent}
+          value={totals.totalClasses > 0 ? totals.totalAbsent : "—"}
           subtitle="Missed classes"
           icon={UserX}
           tone="rose"

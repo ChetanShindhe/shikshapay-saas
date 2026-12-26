@@ -24,10 +24,16 @@ export async function PATCH(
     teacher.status = teacher.status === "Suspended" ? "Active" : "Suspended";
     await teacher.save();
 
-    await UserModel.updateOne(
-      { email: teacher.email.toLowerCase() },
-      { $set: { status: teacher.status } }
-    );
+    const userMatchClauses: Record<string, string>[] = [];
+    if (teacher.ownerId) userMatchClauses.push({ id: teacher.ownerId });
+    if (teacher.username) userMatchClauses.push({ username: teacher.username.toLowerCase() });
+    if (teacher.email) userMatchClauses.push({ email: teacher.email.toLowerCase() });
+    if (userMatchClauses.length > 0) {
+      await UserModel.updateOne(
+        { $or: userMatchClauses },
+        { $set: { status: teacher.status } }
+      );
+    }
 
     return NextResponse.json({ teacher: teacher.toJSON() });
   } catch (err) {

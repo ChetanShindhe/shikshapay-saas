@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { ArrowRight, Database, Loader2, Lock, RefreshCw, Shield } from "lucide-react";
+import { Database, Loader2, Lock, RefreshCw, Shield } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { useApp } from "@/context/AppContext";
 import { UserRole } from "@/types";
@@ -13,31 +13,7 @@ interface WorkspaceAuthGateProps {
 }
 
 export function WorkspaceAuthGate({ requiredRole, children }: WorkspaceAuthGateProps) {
-  const { authLoading, stateLoading, user, dbError, login, refreshState, showToast } = useApp();
-  const [signingIn, setSigningIn] = useState(false);
-
-  const handleDemoTeacherSignIn = async () => {
-    setSigningIn(true);
-    try {
-      await login({
-        emailOrPhone: "rajesh.kulkarni@brightminds.in",
-        password: "demo-password-123",
-      });
-      showToast({
-        title: "Signed in as Teacher",
-        description: "Connected to MongoDB Atlas workspace.",
-        variant: "success",
-      });
-    } catch (err) {
-      showToast({
-        title: "Sign in failed",
-        description: err instanceof Error ? err.message : "Could not connect to backend.",
-        variant: "error",
-      });
-    } finally {
-      setSigningIn(false);
-    }
-  };
+  const { authLoading, stateLoading, user, dbError, refreshState } = useApp();
 
   if (authLoading || (user && stateLoading && !dbError)) {
     return (
@@ -127,33 +103,17 @@ export function WorkspaceAuthGate({ requiredRole, children }: WorkspaceAuthGateP
           </p>
 
           <div className="mt-6 space-y-3">
-            {requiredRole === "teacher" && (
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={handleDemoTeacherSignIn}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 disabled:opacity-70"
-              >
-                {signingIn ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ArrowRight className="h-4 w-4" />
-                )}
-                Continue as Demo Teacher
-              </button>
-            )}
-
             <Link
-              href="/login"
+              href={requiredRole === "admin" ? "/creator-login" : "/login"}
               className={`block w-full rounded-xl px-4 py-2.5 text-sm font-semibold ${
                 requiredRole === "admin"
                   ? "bg-navy-900 text-white hover:bg-navy-800"
-                  : "border border-slate-200 bg-white text-navy-900 hover:bg-slate-50"
+                  : "bg-teal-600 text-white hover:bg-teal-700"
               }`}
             >
               {requiredRole === "admin"
-                ? "Sign in with Super Admin Credentials"
-                : "Sign in with Email / Create Account"}
+                ? "Sign in on App Creator Login Page"
+                : "Sign in / Create Account"}
             </Link>
 
             {requiredRole === "admin" && (
@@ -180,12 +140,20 @@ export function WorkspaceAuthGate({ requiredRole, children }: WorkspaceAuthGateP
           <h2 className="mt-4 text-xl font-bold text-navy-900">Access Denied</h2>
           <p className="mt-1.5 text-sm text-slate-500">
             This page is restricted to Super Admin accounts only. You are currently signed in as{" "}
-            <span className="font-semibold text-navy-900">{user.email}</span>.
+            <span className="font-semibold text-navy-900">
+              {user.username || user.email || user.name}
+            </span>.
           </p>
-          <div className="mt-6">
+          <div className="mt-6 space-y-2.5">
+            <Link
+              href="/creator-login"
+              className="block w-full rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800"
+            >
+              Sign in as App Creator
+            </Link>
             <Link
               href="/dashboard"
-              className="block w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700"
+              className="block w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Back to Teacher Dashboard
             </Link>

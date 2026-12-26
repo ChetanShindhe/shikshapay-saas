@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Save, Smartphone } from "lucide-react";
+import { KeyRound, Save, Smartphone } from "lucide-react";
+import { getNoAutofillProps } from "@/components/auth/AuthInputs";
 import { PhonePeQrUploadBox } from "@/components/ui/PhonePeQrUploadBox";
 import { useApp } from "@/context/AppContext";
 import { compressImageFile } from "@/lib/imageUpload";
@@ -10,9 +11,14 @@ import { isValidUpiIdentifier, isValidUpiNumber, normalizeUpiInput } from "@/lib
 import { AdminPlatformSettings } from "@/types";
 
 export default function AdminPlatformSettingsPage() {
-  const { adminSettings, updateAdminSettings, showToast } = useApp();
+  const { user, adminSettings, updateAdminSettings, updateAdminCredentials, showToast } = useApp();
   const [qrUploading, setQrUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [credEditable, setCredEditable] = useState(false);
+  const [savingCreds, setSavingCreds] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   const {
     register,
@@ -298,6 +304,112 @@ export default function AdminPlatformSettingsPage() {
           >
             <Save className="h-4 w-4" />
             {saving ? "Saving..." : "Save Platform Settings"}
+          </button>
+        </div>
+      </form>
+
+      {/* Personal App Creator Login Credentials */}
+      <form
+        autoComplete="off"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setSavingCreds(true);
+          try {
+            const ok = await updateAdminCredentials({
+              currentPassword,
+              newUsername: newUsername.trim() || undefined,
+              newPassword: newPassword || undefined,
+            });
+            if (ok) {
+              setCurrentPassword("");
+              setNewUsername("");
+              setNewPassword("");
+              setCredEditable(false);
+              showToast({
+                title: "App Creator login updated",
+                description: "Use your updated credentials on the App Creator Login page.",
+                variant: "success",
+              });
+            }
+          } finally {
+            setSavingCreds(false);
+          }
+        }}
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-navy-900">App Creator Login Credentials</h2>
+            <p className="text-xs text-slate-500">
+              Current App Creator username:{" "}
+              <span className="font-mono font-semibold text-navy-900">
+                {user?.username || "admin"}
+              </span>{" "}
+              (used on <span className="font-mono">/creator-login</span>)
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-800">
+            <KeyRound className="h-3.5 w-3.5" />
+            Owner Security
+          </span>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="creator-new-username" className="block text-xs font-semibold text-slate-700">
+              New App Creator Username
+            </label>
+            <input
+              id="creator-new-username"
+              value={newUsername}
+              onChange={(e) => setNewUsername(e.target.value)}
+              placeholder="e.g. chetan_owner"
+              autoComplete="off"
+              {...getNoAutofillProps(credEditable, () => setCredEditable(true))}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-purple-600"
+            />
+          </div>
+          <div>
+            <label htmlFor="creator-current-pass" className="block text-xs font-semibold text-slate-700">
+              Current Password *
+            </label>
+            <input
+              id="creator-current-pass"
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter current password"
+              autoComplete="new-password"
+              {...getNoAutofillProps(credEditable, () => setCredEditable(true))}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-purple-600"
+            />
+          </div>
+          <div>
+            <label htmlFor="creator-new-pass" className="block text-xs font-semibold text-slate-700">
+              New Password (Optional)
+            </label>
+            <input
+              id="creator-new-pass"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Min 6 chars (leave blank to keep)"
+              autoComplete="new-password"
+              {...getNoAutofillProps(credEditable, () => setCredEditable(true))}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-purple-600"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={savingCreds}
+            className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-navy-800 disabled:opacity-70"
+          >
+            <KeyRound className="h-4 w-4" />
+            {savingCreds ? "Updating..." : "Update App Creator Login"}
           </button>
         </div>
       </form>

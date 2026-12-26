@@ -1,11 +1,8 @@
 const clients = new Map();
 let nextClientId = 1;
 
-/**
- * Attaches a Server-Sent Events stream for real-time payment/QR status updates.
- * Pass `studentId` to scope events to a single Parent Portal student, or omit for dashboard listeners.
- */
-export function attachPaymentSseStream(req, res, studentId = null) {
+
+export function attachPaymentSseStream(req, res, studentId = null, ownerId = null) {
   const clientId = nextClientId++;
 
   res.setHeader("Content-Type", "text/event-stream");
@@ -27,7 +24,7 @@ export function attachPaymentSseStream(req, res, studentId = null) {
     }
   }, 20000);
 
-  clients.set(clientId, { res, studentId });
+  clients.set(clientId, { res, studentId, ownerId });
 
   req.on("close", () => {
     clearInterval(heartbeat);
@@ -40,6 +37,9 @@ export function broadcastPaymentEvent(payload) {
   const serialized = `event: payment\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const [clientId, client] of clients.entries()) {
     if (client.studentId && client.studentId !== payload.studentId) {
+      continue;
+    }
+    if (!client.studentId && client.ownerId && payload.ownerId && client.ownerId !== payload.ownerId) {
       continue;
     }
     try {

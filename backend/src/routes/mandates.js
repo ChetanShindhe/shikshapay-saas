@@ -1,11 +1,15 @@
 import { Router } from "express";
-import { INITIAL_TEACHER_SETTINGS } from "../data/seedData.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { MandateModel, StudentModel } from "../models/index.js";
 import { getTodayISO } from "../utils/format.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
-import { getConfigData, incrementWhatsAppUsage } from "../utils/storeHelpers.js";
+import {
+  buildOwnerFilter,
+  getTeacherSettings,
+  getWorkspaceOwnerId,
+  incrementWhatsAppUsage,
+} from "../utils/storeHelpers.js";
 import { createAndSendWhatsAppLog } from "../utils/whatsappSender.js";
 
 const router = Router();
@@ -16,19 +20,27 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
-    const student = await StudentModel.findOne({ id: req.body?.studentId });
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const ownerFilter = buildOwnerFilter(ownerId);
+    const student = await StudentModel.findOne({
+      id: req.body?.studentId,
+      ...ownerFilter,
+    });
     if (!student) {
       return res.status(404).json({ error: "Student not found." });
     }
 
-    const settings = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const settings = await getTeacherSettings(req.user);
     const activeYear = settings.academicYear || String(new Date().getFullYear());
     const monthlyAmount = Number(req.body?.monthlyAmount ?? student.monthlyFee);
     const billingDate = Number(req.body?.billingDate ?? student.billingDate);
     const code = `MNDT-${activeYear}-${Math.floor(1000 + Math.random() * 9000)}`;
     const portalPath = `/parent/${student.slug}`;
 
-    const existing = await MandateModel.findOne({ studentId: student.id });
+    const existing = await MandateModel.findOne({
+      studentId: student.id,
+      ...ownerFilter,
+    });
     let mandate;
 
     if (existing) {
@@ -41,6 +53,7 @@ router.post(
     } else {
       mandate = {
         id: `m-${Date.now()}`,
+        ownerId,
         mandateId: code,
         studentId: student.id,
         monthlyAmount,
@@ -63,6 +76,7 @@ router.post(
 
     const log = await createAndSendWhatsAppLog({
       id: `wa-${Date.now()}`,
+      ownerId,
       studentId: student.id,
       parentName: student.parentName,
       parentPhone: student.parentPhone,
@@ -71,7 +85,7 @@ router.post(
       timestamp: new Date().toISOString(),
       templateParams: [student.parentName, student.name, `₹${monthlyAmount}`, portalPath],
     });
-    await incrementWhatsAppUsage(1);
+    await incrementWhatsAppUsage(1, ownerId);
     return res.status(201).json({ mandate, portalPath, log });
   })
 );
@@ -81,13 +95,15 @@ router.patch(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const ownerFilter = buildOwnerFilter(ownerId);
     const { status, upiHandle } = req.body ?? {};
     if (!status) {
       return res.status(400).json({ error: "Mandate status is required." });
     }
 
     const updated = await MandateModel.findOneAndUpdate(
-      { id: req.params.id },
+      { id: req.params.id, ...ownerFilter },
       {
         $set: {
           status,
@@ -102,7 +118,7 @@ router.patch(
     }
 
     await StudentModel.updateOne(
-      { id: updated.studentId },
+      { id: updated.studentId, ...ownerFilter },
       { $set: { autoPayStatus: status } }
     );
 

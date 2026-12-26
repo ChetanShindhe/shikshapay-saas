@@ -9,7 +9,7 @@ import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/StatCard";
 import { StatusBadge, getAutoPayTone } from "@/components/ui/StatusBadge";
 import { useApp } from "@/context/AppContext";
-import { formatINR } from "@/lib/format";
+import { formatBatchLabel, formatINR, getBatchYear } from "@/lib/format";
 import { ALL_WEEKDAYS, getBatchWeekdays } from "@/lib/timetable";
 import { Batch, Weekday } from "@/types";
 
@@ -20,6 +20,7 @@ interface BatchFormValues {
   timing: string;
   teacherName: string;
   defaultFee: number;
+  academicYear: string;
   days: Weekday[];
 }
 
@@ -31,9 +32,30 @@ export default function BatchesPage() {
   const [detailsBatch, setDetailsBatch] = useState<Batch | null>(null);
   const [deletingBatch, setDeletingBatch] = useState<Batch | null>(null);
   const [rolloverOpen, setRolloverOpen] = useState(false);
+  const [yearFilter, setYearFilter] = useState<string>("all");
 
   const activeYear = settings.academicYear || String(new Date().getFullYear());
   const nextYear = String((Number(activeYear) || new Date().getFullYear()) + 1);
+  const baseYear = Number(activeYear) || new Date().getFullYear();
+
+  const yearOptions = Array.from(
+    new Set([
+      String(baseYear - 1),
+      String(baseYear),
+      String(baseYear + 1),
+      String(baseYear + 2),
+      ...batches.map((b) => getBatchYear(b, activeYear)),
+    ])
+  ).sort((a, b) => b.localeCompare(a));
+
+  const availableYears = Array.from(
+    new Set(batches.map((b) => getBatchYear(b, activeYear)))
+  ).sort((a, b) => b.localeCompare(a));
+
+  const visibleBatches =
+    yearFilter === "all"
+      ? batches
+      : batches.filter((b) => getBatchYear(b, activeYear) === yearFilter);
 
   const {
     register,
@@ -44,6 +66,7 @@ export default function BatchesPage() {
     formState: { errors },
   } = useForm<BatchFormValues>({
     defaultValues: {
+      academicYear: activeYear,
       days: ["Mon", "Wed", "Fri", "Sat"],
     },
   });
@@ -66,6 +89,7 @@ export default function BatchesPage() {
       timing: "",
       teacherName: settings.teacherName,
       defaultFee: 2500,
+      academicYear: yearFilter !== "all" ? yearFilter : activeYear,
       days: ["Mon", "Wed", "Fri", "Sat"],
     });
     setModalOpen(true);
@@ -80,6 +104,7 @@ export default function BatchesPage() {
       timing: batch.timing,
       teacherName: batch.teacherName,
       defaultFee: batch.defaultFee,
+      academicYear: getBatchYear(batch, activeYear),
       days: getBatchWeekdays(batch),
     });
     setModalOpen(true);
@@ -146,7 +171,41 @@ export default function BatchesPage() {
         </div>
       </div>
 
-      {batches.length === 0 ? (
+      {batches.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-500">Filter by Year:</span>
+          <button
+            type="button"
+            onClick={() => setYearFilter("all")}
+            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              yearFilter === "all"
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            All Years ({batches.length})
+          </button>
+          {availableYears.map((yr) => {
+            const count = batches.filter((b) => getBatchYear(b, activeYear) === yr).length;
+            return (
+              <button
+                key={yr}
+                type="button"
+                onClick={() => setYearFilter(yr)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  yearFilter === yr
+                    ? "border-teal-600 bg-teal-600 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {yr} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {visibleBatches.length === 0 ? (
         <EmptyState
           icon={Layers}
           title="No batches created yet"
@@ -163,7 +222,7 @@ export default function BatchesPage() {
         />
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
-          {batches.map((batch, idx) => {
+          {visibleBatches.map((batch, idx) => {
             const enrolled = students.filter((s) => s.batchId === batch.id);
             const batchDays = getBatchWeekdays(batch, idx);
             return (
@@ -317,12 +376,28 @@ export default function BatchesPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Assigned Teacher *</label>
-            <input
-              {...register("teacherName", { required: "Teacher name is required" })}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Batch Year *</label>
+              <select
+                {...register("academicYear", { required: "Batch year is required" })}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+              >
+                {yearOptions.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr} Academic Year
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Assigned Teacher *</label>
+              <input
+                {...register("teacherName", { required: "Teacher name is required" })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+              />
+            </div>
           </div>
 
           <div>
@@ -373,7 +448,7 @@ export default function BatchesPage() {
         title={detailsBatch?.name ?? "Batch Details"}
         description={
           detailsBatch
-            ? `${detailsBatch.subject} • ${detailsBatch.grade} • ${detailsBatch.timing}`
+            ? `${detailsBatch.subject} • ${detailsBatch.grade} • ${formatBatchLabel(detailsBatch, activeYear)} • ${detailsBatch.timing}`
             : undefined
         }
         size="lg"

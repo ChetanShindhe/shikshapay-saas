@@ -29,7 +29,13 @@ import {
   computeStudentAttendanceStats,
   formatMonthLabel,
 } from "@/lib/attendance";
-import { formatIndianDate, formatIndianDateTime, getInitials, getTodayISO } from "@/lib/format";
+import {
+  formatBatchLabel,
+  formatIndianDate,
+  formatIndianDateTime,
+  getInitials,
+  getTodayISO,
+} from "@/lib/format";
 import { buildWhatsAppDeepLink } from "@/lib/whatsapp";
 import { AttendanceStatus, WhatsAppLog } from "@/types";
 
@@ -302,7 +308,7 @@ export default function AttendancePage() {
               >
                 {batches.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name} ({b.timing})
+                    {formatBatchLabel(b, settings.academicYear)} ({b.timing})
                   </option>
                 ))}
               </select>

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">shikshapay-saas</string>
-    <string name="title_activity_main">shikshapay-saas</string>
+    <string name="app_name">ShikshaPay</string>
+    <string name="title_activity_main">ShikshaPay</string>
     <string name="package_name">com.shikshapay.app</string>
     <string name="custom_url_scheme">com.shikshapay.app</string>
 </resources>

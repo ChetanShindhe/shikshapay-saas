@@ -18,6 +18,7 @@ export default function AdminTeachersPage() {
         const q = search.toLowerCase();
         return (
           t.name.toLowerCase().includes(q) ||
+          (t.username || "").toLowerCase().includes(q) ||
           t.instituteName.toLowerCase().includes(q) ||
           t.city.toLowerCase().includes(q)
         );
@@ -81,7 +82,9 @@ export default function AdminTeachersPage() {
                   <tr key={t.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3.5">
                       <p className="font-semibold text-navy-900">{t.name}</p>
-                      <p className="text-xs text-slate-500">+91 {t.phone}</p>
+                      <p className="text-xs text-slate-500">
+                        {t.username ? `@${t.username}` : t.phone ? `+91 ${t.phone}` : t.email || "—"}
+                      </p>
                     </td>
                     <td className="px-5 py-3.5">
                       <p className="font-medium text-navy-900">{t.instituteName}</p>

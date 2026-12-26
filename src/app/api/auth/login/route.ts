@@ -12,27 +12,29 @@ export async function POST(req: NextRequest) {
     await ensureDatabaseSeeded();
 
     const body = (await req.json()) as {
+      username?: string;
       emailOrPhone?: string;
       password?: string;
       expectedRole?: UserRole;
     };
 
-    const identifier = body.emailOrPhone?.trim();
+    const identifier = (body.username ?? body.emailOrPhone ?? "").trim();
     const password = body.password ?? "";
 
     if (!identifier || !password) {
       return NextResponse.json(
-        { error: "Email/mobile and password are required." },
+        { error: "Username and password are required." },
         { status: 400 }
       );
     }
 
+    const normalized = identifier.toLowerCase();
     const userDoc = await UserModel.findOne({
-      $or: [{ email: identifier.toLowerCase() }, { phone: identifier }],
+      $or: [{ username: normalized }, { email: normalized }],
     }).lean();
 
     if (!userDoc) {
-      return NextResponse.json({ error: "Invalid email/mobile or password." }, { status: 401 });
+      return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
     }
 
     if (userDoc.status === "Suspended") {
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest) {
 
     const valid = await bcrypt.compare(password, userDoc.passwordHash);
     if (!valid) {
-      return NextResponse.json({ error: "Invalid email/mobile or password." }, { status: 401 });
+      return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
     }
 
     if (body.expectedRole === "admin" && userDoc.role !== "admin") {
@@ -56,9 +58,10 @@ export async function POST(req: NextRequest) {
 
     const user: AuthUser = {
       id: userDoc.id,
+      username: userDoc.username || userDoc.email || "",
       name: userDoc.name,
-      email: userDoc.email,
-      phone: userDoc.phone,
+      email: userDoc.email || "",
+      phone: userDoc.phone || "",
       role: userDoc.role,
       instituteName: userDoc.instituteName,
     };

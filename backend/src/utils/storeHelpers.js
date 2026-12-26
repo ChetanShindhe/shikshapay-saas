@@ -1,8 +1,4 @@
-import {
-  INITIAL_ADMIN_SETTINGS,
-  INITIAL_TEACHER_SETTINGS,
-  INITIAL_TEACHER_SUBSCRIPTION,
-} from "../data/seedData.js";
+import { INITIAL_ADMIN_SETTINGS, SUBSCRIPTION_PLANS } from "../data/seedData.js";
 import {
   AdminTeacherModel,
   AdminTransactionModel,
@@ -14,10 +10,69 @@ import {
   PlanModel,
   StudentModel,
   TimetableEntryModel,
+  UserModel,
   WhatsAppLogModel,
   stripMongoIds,
 } from "../models/index.js";
+import { getDefaultBillingMonth } from "./format.js";
 import { ensureDatabaseSeeded } from "./seed.js";
+
+export function getWorkspaceOwnerId(user) {
+  return user?.id || "";
+}
+
+export function buildOwnerFilter(ownerId) {
+  return { ownerId };
+}
+
+export function getTeacherSettingsKey(ownerId) {
+  return `teacher_settings:${ownerId}`;
+}
+
+export function getTeacherSubscriptionKey(ownerId) {
+  return `teacher_subscription:${ownerId}`;
+}
+
+export function buildDefaultTeacherSettings(user) {
+  const activeYear = String(new Date().getFullYear());
+  const billingMonth = getDefaultBillingMonth(activeYear);
+  const name = user?.name || "";
+  const instituteName = user?.instituteName || (name ? `${name} Classes` : "");
+
+  return {
+    teacherName: name,
+    teacherPhotoUrl: "",
+    email: user?.email || "",
+    phone: user?.phone || "",
+    instituteName,
+    instituteCity: user?.city || "",
+    instituteAddress: "",
+    upiId: "",
+    upiNumber: "",
+    phonepeQrUrl: "",
+    academicYear: activeYear,
+    currentBillingMonth: billingMonth,
+    timetableMode: "manual",
+    receiptPrefix: `RCPT-${activeYear}`,
+    autoSendAbsentAlerts: true,
+    sendFeeRemindersDaysBefore: 3,
+    autoSendPaymentReceipts: true,
+    defaultBillingDate: 5,
+    gracePeriodDays: 4,
+  };
+}
+
+export function buildDefaultTeacherSubscription() {
+  const renewal = new Date();
+  renewal.setDate(renewal.getDate() + 14);
+  return {
+    planId: "starter",
+    status: "Trialing",
+    renewalDate: renewal.toISOString().slice(0, 10),
+    whatsappUsedThisMonth: 0,
+    billingHistory: [],
+  };
+}
 
 export async function getConfigData(key, fallback) {
   const doc = await AppConfigModel.findOne({ key }).lean();
@@ -34,21 +89,58 @@ export async function setConfigData(key, data) {
   return updated?.data ?? data;
 }
 
-export async function incrementWhatsAppUsage(count) {
-  const current = await getConfigData("teacher_subscription", INITIAL_TEACHER_SUBSCRIPTION);
-  if (count <= 0) {
+export async function getTeacherSettings(userOrOwnerId) {
+  const isUserObj = typeof userOrOwnerId === "object" && userOrOwnerId !== null;
+  const ownerId = isUserObj ? getWorkspaceOwnerId(userOrOwnerId) : userOrOwnerId || "";
+
+  if (!ownerId) {
+    return buildDefaultTeacherSettings(null);
+  }
+
+  const key = getTeacherSettingsKey(ownerId);
+  const existing = await AppConfigModel.findOne({ key }).lean();
+  if (existing?.data) {
+    return existing.data;
+  }
+
+  let resolvedUser = isUserObj ? userOrOwnerId : null;
+  if (!resolvedUser) {
+    resolvedUser = await UserModel.findOne({ id: ownerId }).lean();
+  }
+  return buildDefaultTeacherSettings(resolvedUser);
+}
+
+export async function getTeacherSubscription(ownerId = "") {
+  if (!ownerId) {
+    return buildDefaultTeacherSubscription();
+  }
+  const key = getTeacherSubscriptionKey(ownerId);
+  const existing = await AppConfigModel.findOne({ key }).lean();
+  if (existing?.data) {
+    return existing.data;
+  }
+  return buildDefaultTeacherSubscription();
+}
+
+export async function incrementWhatsAppUsage(count, ownerId = "") {
+  const current = await getTeacherSubscription(ownerId);
+  if (count <= 0 || !ownerId) {
     return current.whatsappUsedThisMonth;
   }
   const nextCount = (current.whatsappUsedThisMonth ?? 0) + count;
-  await setConfigData("teacher_subscription", {
+  await setConfigData(getTeacherSubscriptionKey(ownerId), {
     ...current,
     whatsappUsedThisMonth: nextCount,
   });
   return nextCount;
 }
 
-export async function getFullWorkspaceState(includeAdmin) {
+export async function getFullWorkspaceState(user) {
   await ensureDatabaseSeeded();
+
+  const ownerId = getWorkspaceOwnerId(user);
+  const includeAdmin = user?.role === "admin";
+  const ownerFilter = buildOwnerFilter(ownerId);
 
   const [
     batches,
@@ -58,27 +150,29 @@ export async function getFullWorkspaceState(includeAdmin) {
     mandates,
     timetableEntries,
     whatsappLogs,
-    plans,
+    dbPlans,
     settings,
     subscription,
     adminTeachers,
     adminTransactions,
     adminSettings,
   ] = await Promise.all([
-    BatchModel.find({}).sort({ createdAt: 1 }).lean(),
-    StudentModel.find({}).sort({ joinedDate: 1 }).lean(),
-    AttendanceModel.find({}).sort({ date: -1 }).lean(),
-    PaymentModel.find({}).sort({ paymentDate: -1 }).lean(),
-    MandateModel.find({}).sort({ createdAt: 1 }).lean(),
-    TimetableEntryModel.find({}).sort({ createdAt: 1 }).lean(),
-    WhatsAppLogModel.find({}).sort({ timestamp: -1 }).lean(),
+    ownerId ? BatchModel.find(ownerFilter).sort({ createdAt: 1 }).lean() : Promise.resolve([]),
+    ownerId ? StudentModel.find(ownerFilter).sort({ joinedDate: 1 }).lean() : Promise.resolve([]),
+    ownerId ? AttendanceModel.find(ownerFilter).sort({ date: -1 }).lean() : Promise.resolve([]),
+    ownerId ? PaymentModel.find(ownerFilter).sort({ paymentDate: -1 }).lean() : Promise.resolve([]),
+    ownerId ? MandateModel.find(ownerFilter).sort({ createdAt: 1 }).lean() : Promise.resolve([]),
+    ownerId ? TimetableEntryModel.find(ownerFilter).sort({ createdAt: 1 }).lean() : Promise.resolve([]),
+    ownerId ? WhatsAppLogModel.find(ownerFilter).sort({ timestamp: -1 }).lean() : Promise.resolve([]),
     PlanModel.find({}).sort({ price: 1 }).lean(),
-    getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS),
-    getConfigData("teacher_subscription", INITIAL_TEACHER_SUBSCRIPTION),
+    getTeacherSettings(user),
+    getTeacherSubscription(ownerId),
     includeAdmin ? AdminTeacherModel.find({}).sort({ joinedDate: 1 }).lean() : Promise.resolve([]),
     includeAdmin ? AdminTransactionModel.find({}).sort({ date: -1 }).lean() : Promise.resolve([]),
     getConfigData("admin_settings", INITIAL_ADMIN_SETTINGS),
   ]);
+
+  const plans = dbPlans.length > 0 ? stripMongoIds(dbPlans) : SUBSCRIPTION_PLANS;
 
   return {
     batches: stripMongoIds(batches),
@@ -88,7 +182,7 @@ export async function getFullWorkspaceState(includeAdmin) {
     mandates: stripMongoIds(mandates),
     timetableEntries: stripMongoIds(timetableEntries),
     whatsappLogs: stripMongoIds(whatsappLogs),
-    plans: stripMongoIds(plans),
+    plans,
     settings,
     subscription,
     adminTeachers: stripMongoIds(adminTeachers),

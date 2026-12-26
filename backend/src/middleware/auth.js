@@ -13,9 +13,10 @@ function getJwtSecretKey() {
 export async function signAuthToken(user) {
   return new SignJWT({
     id: user.id,
+    username: user.username ?? "",
     name: user.name,
-    email: user.email,
-    phone: user.phone,
+    email: user.email ?? "",
+    phone: user.phone ?? "",
     role: user.role,
     instituteName: user.instituteName ?? "",
   })
@@ -32,17 +33,16 @@ export async function verifyAuthToken(token) {
     if (
       typeof payload.id !== "string" ||
       typeof payload.name !== "string" ||
-      typeof payload.email !== "string" ||
-      typeof payload.phone !== "string" ||
       (payload.role !== "teacher" && payload.role !== "admin")
     ) {
       return null;
     }
     return {
       id: payload.id,
+      username: typeof payload.username === "string" ? payload.username : "",
       name: payload.name,
-      email: payload.email,
-      phone: payload.phone,
+      email: typeof payload.email === "string" ? payload.email : "",
+      phone: typeof payload.phone === "string" ? payload.phone : "",
       role: payload.role,
       instituteName: typeof payload.instituteName === "string" ? payload.instituteName : undefined,
     };

@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { INITIAL_TEACHER_SETTINGS } from "../data/seedData.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import {
   AttendanceModel,
@@ -12,7 +11,11 @@ import {
 import { getDefaultBillingMonth, getTodayISO } from "../utils/format.js";
 import { attachPaymentSseStream, broadcastPaymentEvent } from "../utils/realtimeHub.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
-import { getConfigData, incrementWhatsAppUsage } from "../utils/storeHelpers.js";
+import {
+  buildOwnerFilter,
+  getTeacherSettings,
+  incrementWhatsAppUsage,
+} from "../utils/storeHelpers.js";
 import {
   buildPaymentReceiptMessage,
   createAndSendWhatsAppLog,
@@ -52,14 +55,17 @@ router.get(
       return res.status(404).json({ error: "Parent portal link not found." });
     }
 
+    const ownerId = studentDoc.ownerId || "";
+    const ownerFilter = buildOwnerFilter(ownerId);
+
     const [batchDoc, mandateDoc, attendanceDocs, paymentDocs, allStudents, settings] =
       await Promise.all([
-        BatchModel.findOne({ id: studentDoc.batchId }).lean(),
-        MandateModel.findOne({ studentId: studentDoc.id }).lean(),
-        AttendanceModel.find({ studentId: studentDoc.id }).sort({ date: -1 }).lean(),
-        PaymentModel.find({ studentId: studentDoc.id }).sort({ paymentDate: -1 }).lean(),
-        StudentModel.find({}, { id: 1, slug: 1, name: 1, autoPayStatus: 1, _id: 0 }).lean(),
-        getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS),
+        BatchModel.findOne({ id: studentDoc.batchId, ...ownerFilter }).lean(),
+        MandateModel.findOne({ studentId: studentDoc.id, ...ownerFilter }).lean(),
+        AttendanceModel.find({ studentId: studentDoc.id, ...ownerFilter }).sort({ date: -1 }).lean(),
+        PaymentModel.find({ studentId: studentDoc.id, ...ownerFilter }).sort({ paymentDate: -1 }).lean(),
+        StudentModel.find(ownerFilter, { id: 1, slug: 1, name: 1, autoPayStatus: 1, _id: 0 }).lean(),
+        getTeacherSettings(ownerId),
       ]);
 
     const [cleanStudent] = stripMongoIds([studentDoc]);
@@ -114,10 +120,12 @@ router.post(
       return res.status(404).json({ error: "Student record not found." });
     }
 
+    const ownerId = student.ownerId || "";
+    const ownerFilter = buildOwnerFilter(ownerId);
     const today = getTodayISO();
-    const settings = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const settings = await getTeacherSettings(ownerId);
     const activeYear = settings.academicYear || String(new Date().getFullYear());
-    const existingMandate = await MandateModel.findOne({ studentId: student.id });
+    const existingMandate = await MandateModel.findOne({ studentId: student.id, ...ownerFilter });
     const mandateCode =
       existingMandate?.mandateId ??
       student.mandateId ??
@@ -133,6 +141,7 @@ router.post(
     } else {
       const created = await MandateModel.create({
         id: `m-${Date.now()}`,
+        ownerId,
         mandateId: mandateCode,
         studentId: student.id,
         monthlyAmount: student.monthlyFee,
@@ -152,6 +161,7 @@ router.post(
     const appLabel = upiApp ? `${upiApp} ` : "";
     const log = await createAndSendWhatsAppLog({
       id: `wa-${Date.now()}`,
+      ownerId,
       studentId: student.id,
       parentName: student.parentName,
       parentPhone: student.parentPhone,
@@ -160,7 +170,7 @@ router.post(
       timestamp: new Date().toISOString(),
       templateParams: [student.parentName, student.name, mandateCode],
     });
-    await incrementWhatsAppUsage(1);
+    await incrementWhatsAppUsage(1, ownerId);
 
     return res.json({
       student: student.toJSON(),
@@ -213,6 +223,8 @@ router.post(
       return res.status(404).json({ error: "Student record not found." });
     }
 
+    const ownerId = student.ownerId || "";
+    const ownerFilter = buildOwnerFilter(ownerId);
     const today = getTodayISO();
     const formattedRef = utr.toUpperCase().startsWith("UTR/") ? utr : `UTR/${utr}`;
 
@@ -221,6 +233,7 @@ router.post(
       targetPayment = await PaymentModel.findOne({
         id: requestedPaymentId,
         studentId: student.id,
+        ...ownerFilter,
       });
       if (!targetPayment) {
         return res.status(404).json({ error: "Fee invoice not found for this student." });
@@ -232,10 +245,11 @@ router.post(
       targetPayment = await PaymentModel.findOne({
         studentId: student.id,
         status: { $in: ["Pending", "Failed", "Overdue"] },
+        ...ownerFilter,
       }).sort({ paymentDate: -1 });
     }
 
-    const settings = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const settings = await getTeacherSettings(ownerId);
     const activeYear = settings.academicYear || String(new Date().getFullYear());
     const billingMonth =
       settings.currentBillingMonth || getDefaultBillingMonth(activeYear);
@@ -252,6 +266,7 @@ router.post(
       const prefix = settings.receiptPrefix || `RCPT-${activeYear}`;
       const created = await PaymentModel.create({
         id: `pay-${Date.now()}`,
+        ownerId,
         receiptNo: `${prefix}-${String(Date.now()).slice(-6)}`,
         studentId: student.id,
         billingMonth,
@@ -277,6 +292,7 @@ router.post(
       });
       log = await createAndSendWhatsAppLog({
         id: `wa-${Date.now()}`,
+        ownerId,
         studentId: student.id,
         parentName: student.parentName,
         parentPhone: student.parentPhone,
@@ -290,12 +306,13 @@ router.post(
           savedPayment.receiptNo,
         ],
       });
-      await incrementWhatsAppUsage(1);
+      await incrementWhatsAppUsage(1, ownerId);
     }
 
     const cleanStudent = student.toJSON();
     broadcastPaymentEvent({
       type: "payment_updated",
+      ownerId,
       studentId: student.id,
       payment: savedPayment,
       student: cleanStudent,

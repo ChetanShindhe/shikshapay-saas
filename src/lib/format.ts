@@ -93,3 +93,18 @@ export function exportToCSV(filename: string, headers: string[], rows: (string |
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+export function getBatchYear(
+  batch?: { academicYear?: string },
+  fallbackYear?: string
+): string {
+  return batch?.academicYear?.trim() || fallbackYear?.trim() || String(new Date().getFullYear());
+}
+
+export function formatBatchLabel(
+  batch: { name: string; academicYear?: string },
+  fallbackYear?: string
+): string {
+  const year = getBatchYear(batch, fallbackYear);
+  return batch.name.includes(`(${year})`) ? batch.name : `${batch.name} (${year})`;
+}

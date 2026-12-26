@@ -1,8 +1,6 @@
 import { AttendanceModel } from "../models/index.js";
 
-/**
- * Computes cumulative attendance stats from the 1st recorded class for each requested studentId.
- */
+
 export async function getCumulativeAttendanceMap(studentIds) {
   const statsMap = new Map();
   if (!Array.isArray(studentIds) || studentIds.length === 0) {

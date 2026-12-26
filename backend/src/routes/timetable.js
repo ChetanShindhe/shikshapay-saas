@@ -4,6 +4,7 @@ import { asyncHandler } from "../middleware/errorHandler.js";
 import { BatchModel, TimetableEntryModel, stripMongoIds } from "../models/index.js";
 import { getTodayISO } from "../utils/format.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
+import { buildOwnerFilter, getWorkspaceOwnerId } from "../utils/storeHelpers.js";
 
 const router = Router();
 router.use(requireAuth(["teacher", "admin"]));
@@ -24,9 +25,12 @@ function sanitizeDayList(body) {
 
 router.get(
   "/",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
-    const docs = await TimetableEntryModel.find({}).sort({ createdAt: 1 }).lean();
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const docs = await TimetableEntryModel.find(buildOwnerFilter(ownerId))
+      .sort({ createdAt: 1 })
+      .lean();
     return res.json({ timetableEntries: stripMongoIds(docs) });
   })
 );
@@ -36,6 +40,7 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
     const body = req.body ?? {};
     const days = sanitizeDayList(body);
     const timeSlot = typeof body.timeSlot === "string" ? body.timeSlot.trim() : "";
@@ -62,6 +67,7 @@ router.post(
     const createdAt = new Date().toISOString();
     const payloads = days.map((day, idx) => ({
       id: `tt-${baseTs}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      ownerId,
       day,
       timeSlot,
       title,
@@ -84,14 +90,16 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const ownerFilter = buildOwnerFilter(ownerId);
     const replace = Boolean(req.body?.replace);
-    const batches = await BatchModel.find({}).sort({ createdAt: 1 }).lean();
+    const batches = await BatchModel.find(ownerFilter).sort({ createdAt: 1 }).lean();
 
     if (replace) {
-      await TimetableEntryModel.deleteMany({});
+      await TimetableEntryModel.deleteMany(ownerFilter);
     }
 
-    const existing = replace ? [] : await TimetableEntryModel.find({}).lean();
+    const existing = replace ? [] : await TimetableEntryModel.find(ownerFilter).lean();
     const existingKeys = new Set(
       existing.map((e) => `${e.day}::${e.timeSlot.toLowerCase()}::${e.title.toLowerCase()}`)
     );
@@ -120,6 +128,7 @@ router.post(
 
         toInsert.push({
           id: `tt-${baseTs}-${bIdx}-${dIdx}-${Math.random().toString(36).slice(2, 5)}`,
+          ownerId,
           day,
           timeSlot: batch.timing,
           title: batch.name,
@@ -136,7 +145,7 @@ router.post(
       await TimetableEntryModel.insertMany(toInsert);
     }
 
-    const allDocs = await TimetableEntryModel.find({}).sort({ createdAt: 1 }).lean();
+    const allDocs = await TimetableEntryModel.find(ownerFilter).sort({ createdAt: 1 }).lean();
     return res.json({
       entries: stripMongoIds(allDocs),
       addedCount: toInsert.length,
@@ -190,8 +199,9 @@ router.patch(
       return res.status(400).json({ error: "No valid fields provided to update." });
     }
 
+    const ownerId = getWorkspaceOwnerId(req.user);
     const updated = await TimetableEntryModel.findOneAndUpdate(
-      { id: req.params.id },
+      { id: req.params.id, ...buildOwnerFilter(ownerId) },
       mongoUpdate,
       { new: true }
     );
@@ -208,7 +218,11 @@ router.delete(
   "/:id",
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
-    const deleted = await TimetableEntryModel.findOneAndDelete({ id: req.params.id });
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const deleted = await TimetableEntryModel.findOneAndDelete({
+      id: req.params.id,
+      ...buildOwnerFilter(ownerId),
+    });
     if (!deleted) {
       return res.status(404).json({ error: "Timetable slot not found." });
     }
@@ -218,9 +232,10 @@ router.delete(
 
 router.delete(
   "/",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
-    await TimetableEntryModel.deleteMany({});
+    const ownerId = getWorkspaceOwnerId(req.user);
+    await TimetableEntryModel.deleteMany(buildOwnerFilter(ownerId));
     return res.json({ ok: true });
   })
 );

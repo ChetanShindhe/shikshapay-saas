@@ -4,6 +4,7 @@ import { CLEAN_SCHEMA_OPTIONS, getOrCreateModel } from "./helpers.js";
 const batchSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    ownerId: { type: String, index: true },
     name: { type: String, required: true, trim: true },
     subject: { type: String, required: true, trim: true },
     grade: { type: String, required: true, trim: true },

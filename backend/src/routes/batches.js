@@ -1,11 +1,14 @@
 import { Router } from "express";
-import { INITIAL_TEACHER_SETTINGS } from "../data/seedData.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { BatchModel, stripMongoIds } from "../models/index.js";
 import { getTodayISO } from "../utils/format.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
-import { getConfigData } from "../utils/storeHelpers.js";
+import {
+  buildOwnerFilter,
+  getTeacherSettings,
+  getWorkspaceOwnerId,
+} from "../utils/storeHelpers.js";
 
 const router = Router();
 router.use(requireAuth(["teacher", "admin"]));
@@ -20,9 +23,12 @@ function sanitizeDays(input) {
 
 router.get(
   "/",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
-    const docs = await BatchModel.find({}).sort({ createdAt: 1 }).lean();
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const docs = await BatchModel.find(buildOwnerFilter(ownerId))
+      .sort({ createdAt: 1 })
+      .lean();
     return res.json({ batches: stripMongoIds(docs) });
   })
 );
@@ -32,6 +38,7 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
     const body = req.body ?? {};
     const name = body.name?.trim();
     const subject = body.subject?.trim();
@@ -45,7 +52,7 @@ router.post(
       });
     }
 
-    const settings = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const settings = await getTeacherSettings(req.user);
     const academicYear =
       typeof body.academicYear === "string" && body.academicYear.trim()
         ? body.academicYear.trim()
@@ -53,6 +60,7 @@ router.post(
 
     const batchPayload = {
       id: `batch-${Date.now()}`,
+      ownerId,
       name,
       subject,
       grade,
@@ -74,14 +82,16 @@ router.patch(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
     const patch = { ...(req.body ?? {}) };
     delete patch.id;
+    delete patch.ownerId;
     if (patch.days !== undefined) {
       patch.days = sanitizeDays(patch.days);
     }
 
     const updated = await BatchModel.findOneAndUpdate(
-      { id: req.params.id },
+      { id: req.params.id, ...buildOwnerFilter(ownerId) },
       { $set: patch },
       { new: true }
     );
@@ -99,7 +109,11 @@ router.delete(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
-    const deleted = await BatchModel.findOneAndDelete({ id: req.params.id });
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const deleted = await BatchModel.findOneAndDelete({
+      id: req.params.id,
+      ...buildOwnerFilter(ownerId),
+    });
     if (!deleted) {
       return res.status(404).json({ error: "Batch not found." });
     }

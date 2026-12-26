@@ -29,7 +29,6 @@ import {
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge, getPaymentTone, getWhatsAppTone } from "@/components/ui/StatusBadge";
 import { useApp } from "@/context/AppContext";
-import { MONTHLY_REVENUE_SERIES, WEEKLY_ATTENDANCE_SERIES } from "@/data/mockData";
 import {
   formatIndianDate,
   formatIndianDateTime,
@@ -72,6 +71,52 @@ export default function TeacherOverviewPage() {
     };
   }, [students, batches, attendance, payments, today, activeBillingMonth]);
 
+  const hasWorkspaceData =
+    students.length > 0 ||
+    batches.length > 0 ||
+    attendance.length > 0 ||
+    payments.length > 0;
+
+  const revenueSeries = useMemo(() => {
+    const byMonth = new Map<string, { month: string; collected: number; pending: number }>();
+    for (const p of payments) {
+      const label = p.billingMonth || activeBillingMonth;
+      const current = byMonth.get(label) ?? { month: label, collected: 0, pending: 0 };
+      if (p.status === "Paid") {
+        current.collected += p.amount;
+      } else {
+        current.pending += p.amount;
+      }
+      byMonth.set(label, current);
+    }
+    return Array.from(byMonth.values());
+  }, [payments, activeBillingMonth]);
+
+  const weeklyAttendanceSeries = useMemo(() => {
+    if (attendance.length === 0) return [];
+    const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+    const order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+    const byDay = new Map<string, { presentCount: number; absentCount: number }>();
+    for (const rec of attendance) {
+      const parsed = new Date(`${rec.date}T00:00:00`);
+      if (Number.isNaN(parsed.getTime())) continue;
+      const dayLabel = weekdayNames[parsed.getDay()];
+      const entry = byDay.get(dayLabel) ?? { presentCount: 0, absentCount: 0 };
+      if (rec.status === "Present") entry.presentCount += 1;
+      else entry.absentCount += 1;
+      byDay.set(dayLabel, entry);
+    }
+    return order
+      .filter((day) => byDay.has(day))
+      .map((day) => {
+        const entry = byDay.get(day)!;
+        const total = entry.presentCount + entry.absentCount;
+        const present = total > 0 ? Math.round((entry.presentCount / total) * 100) : 0;
+        const absent = total > 0 ? 100 - present : 0;
+        return { day, present, absent };
+      });
+  }, [attendance]);
+
   const recentPayments = useMemo(() => {
     return payments
       .filter((p) => p.status === "Paid")
@@ -103,7 +148,9 @@ export default function TeacherOverviewPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-navy-900">Dashboard Overview</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Today&apos;s attendance snapshot, WhatsApp alerts, and {activeBillingMonth} fee collections.
+            {hasWorkspaceData
+              ? `Today's attendance snapshot, WhatsApp alerts, and ${activeBillingMonth} fee collections.`
+              : "Your workspace is ready. Create a batch and add students to get started."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -135,44 +182,43 @@ export default function TeacherOverviewPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard
           title="Total Students"
-          value={stats.totalStudents}
-          subtitle="Across all batches"
+          value={hasWorkspaceData ? stats.totalStudents : "—"}
+          subtitle={hasWorkspaceData ? "Across all batches" : "No students yet"}
           icon={Users}
           tone="navy"
         />
         <StatCard
           title="Total Batches"
-          value={stats.totalBatches}
-          subtitle="Active schedules"
+          value={hasWorkspaceData ? stats.totalBatches : "—"}
+          subtitle={hasWorkspaceData ? "Active schedules" : "No batches yet"}
           icon={Layers}
           tone="teal"
         />
         <StatCard
           title="Today Present"
-          value={stats.presentToday}
-          subtitle="Marked present today"
+          value={hasWorkspaceData ? stats.presentToday : "—"}
+          subtitle={hasWorkspaceData ? "Marked present today" : "No attendance yet"}
           icon={UserCheck}
           tone="emerald"
         />
         <StatCard
           title="Today Absent"
-          value={stats.absentToday}
-          subtitle="Alerts auto-sent"
+          value={hasWorkspaceData ? stats.absentToday : "—"}
+          subtitle={hasWorkspaceData ? "Alerts auto-sent" : "No alerts sent"}
           icon={UserX}
           tone="rose"
         />
         <StatCard
           title="Monthly Collected"
-          value={formatINR(stats.collectedFees)}
-          subtitle={activeBillingMonth}
+          value={hasWorkspaceData ? formatINR(stats.collectedFees) : "—"}
+          subtitle={hasWorkspaceData ? activeBillingMonth : "No payments yet"}
           icon={IndianRupee}
           tone="emerald"
-          trend="+14%"
         />
         <StatCard
           title="Pending Fees"
-          value={formatINR(stats.pendingFees)}
-          subtitle="Pending / Overdue"
+          value={hasWorkspaceData ? formatINR(stats.pendingFees) : "—"}
+          subtitle={hasWorkspaceData ? "Pending / Overdue" : "No dues yet"}
           icon={IndianRupee}
           tone="amber"
         />
@@ -184,7 +230,7 @@ export default function TeacherOverviewPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold text-navy-900">Monthly Revenue (₹)</h2>
-              <p className="text-xs text-slate-500">Collected vs pending tuition fees over 6 months</p>
+              <p className="text-xs text-slate-500">Collected vs pending tuition fees</p>
             </div>
             <Link
               href="/dashboard/reports"
@@ -194,44 +240,54 @@ export default function TeacherOverviewPage() {
             </Link>
           </div>
           <div className="mt-4 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={MONTHLY_REVENUE_SERIES} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0D9488" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#0D9488" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#64748B" }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
-                />
-                <Tooltip
-                  formatter={(val) => formatINR(Number(val ?? 0))}
-                  contentStyle={{ borderRadius: "12px", borderColor: "#E2E8F0", fontSize: "12px" }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="collected"
-                  name="Collected"
-                  stroke="#0D9488"
-                  strokeWidth={2.5}
-                  fill="url(#revGrad)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="pending"
-                  name="Pending"
-                  stroke="#F59E0B"
-                  strokeWidth={2}
-                  fill="transparent"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            {revenueSeries.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center text-xs text-slate-500">
+                <IndianRupee className="h-7 w-7 text-slate-300" />
+                <p className="mt-2 font-medium text-slate-600">No revenue records yet</p>
+                <p className="mt-0.5 text-slate-400">
+                  Add students and collect fees to view monthly revenue analytics.
+                </p>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={revenueSeries} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0D9488" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#0D9488" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: "#64748B" }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
+                  />
+                  <Tooltip
+                    formatter={(val) => formatINR(Number(val ?? 0))}
+                    contentStyle={{ borderRadius: "12px", borderColor: "#E2E8F0", fontSize: "12px" }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="collected"
+                    name="Collected"
+                    stroke="#0D9488"
+                    strokeWidth={2.5}
+                    fill="url(#revGrad)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="pending"
+                    name="Pending"
+                    stroke="#F59E0B"
+                    strokeWidth={2}
+                    fill="transparent"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -249,19 +305,29 @@ export default function TeacherOverviewPage() {
             </Link>
           </div>
           <div className="mt-4 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={WEEKLY_ATTENDANCE_SERIES} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="day" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  formatter={(val) => `${val ?? 0}%`}
-                  contentStyle={{ borderRadius: "12px", borderColor: "#E2E8F0", fontSize: "12px" }}
-                />
-                <Bar dataKey="present" name="Present %" fill="#059669" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="absent" name="Absent %" fill="#FB7185" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {weeklyAttendanceSeries.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center text-xs text-slate-500">
+                <CalendarCheck2 className="h-7 w-7 text-slate-300" />
+                <p className="mt-2 font-medium text-slate-600">No attendance marked yet</p>
+                <p className="mt-0.5 text-slate-400">
+                  Mark daily attendance to see present vs absent percentages.
+                </p>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={weeklyAttendanceSeries} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="day" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    formatter={(val) => `${val ?? 0}%`}
+                    contentStyle={{ borderRadius: "12px", borderColor: "#E2E8F0", fontSize: "12px" }}
+                  />
+                  <Bar dataKey="present" name="Present %" fill="#059669" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="absent" name="Absent %" fill="#FB7185" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>
@@ -277,25 +343,32 @@ export default function TeacherOverviewPage() {
             </Link>
           </div>
           <div className="mt-3 space-y-3">
-            {recentPayments.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-navy-900">
-                    {p.student?.name ?? "Student"}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {p.method} • {formatIndianDate(p.paymentDate)}
-                  </p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-bold text-navy-900 tabular-nums">{formatINR(p.amount)}</p>
-                  <StatusBadge label={p.status} tone={getPaymentTone(p.status)} />
-                </div>
+            {recentPayments.length === 0 ? (
+              <div className="flex flex-col items-center py-8 text-center text-xs text-slate-500">
+                <IndianRupee className="h-7 w-7 text-slate-300" />
+                <p className="mt-2 font-medium">No fee payments recorded yet.</p>
               </div>
-            ))}
+            ) : (
+              recentPayments.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-navy-900">
+                      {p.student?.name ?? "Student"}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {p.method} • {formatIndianDate(p.paymentDate)}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-bold text-navy-900 tabular-nums">{formatINR(p.amount)}</p>
+                    <StatusBadge label={p.status} tone={getPaymentTone(p.status)} />
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -308,19 +381,26 @@ export default function TeacherOverviewPage() {
             </Link>
           </div>
           <div className="mt-3 space-y-3">
-            {recentAbsentAlerts.map((log) => (
-              <div
-                key={log.id}
-                className="rounded-xl border border-slate-100 bg-slate-50/50 p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-navy-900">{log.parentName}</p>
-                  <StatusBadge label={log.status} tone={getWhatsAppTone(log.status)} />
-                </div>
-                <p className="mt-1 line-clamp-2 text-xs text-slate-600">{log.content}</p>
-                <p className="mt-1.5 text-[11px] text-slate-400">{formatIndianDateTime(log.timestamp)}</p>
+            {recentAbsentAlerts.length === 0 ? (
+              <div className="flex flex-col items-center py-8 text-center text-xs text-slate-500">
+                <MessageSquare className="h-7 w-7 text-slate-300" />
+                <p className="mt-2 font-medium">No absent alerts sent yet.</p>
               </div>
-            ))}
+            ) : (
+              recentAbsentAlerts.map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50/50 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-navy-900">{log.parentName}</p>
+                    <StatusBadge label={log.status} tone={getWhatsAppTone(log.status)} />
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs text-slate-600">{log.content}</p>
+                  <p className="mt-1.5 text-[11px] text-slate-400">{formatIndianDateTime(log.timestamp)}</p>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -333,7 +413,12 @@ export default function TeacherOverviewPage() {
             </Link>
           </div>
           <div className="mt-3 space-y-3">
-            {upcomingCollections.length === 0 ? (
+            {students.length === 0 ? (
+              <div className="flex flex-col items-center py-8 text-center text-xs text-slate-500">
+                <Users className="h-7 w-7 text-slate-300" />
+                <p className="mt-2 font-medium">No due collections yet. Add students first.</p>
+              </div>
+            ) : upcomingCollections.length === 0 ? (
               <div className="flex flex-col items-center py-8 text-center text-xs text-slate-500">
                 <CheckCircle2 className="h-7 w-7 text-emerald-500" />
                 <p className="mt-2 font-medium">All students have paid for {activeBillingMonth}!</p>

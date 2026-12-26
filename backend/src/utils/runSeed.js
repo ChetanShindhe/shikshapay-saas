@@ -5,7 +5,7 @@ import { resetDatabaseToSeed } from "./seed.js";
 async function main() {
   try {
     await resetDatabaseToSeed();
-    console.log("[ShikshaPay Backend] MongoDB Atlas seeded successfully.");
+    console.log("[ShikshaPay Backend] All workspace collections cleared. Only App Creator admin account is active.");
   } catch (err) {
     console.error("[ShikshaPay Backend] Seed failed:", err);
     process.exitCode = 1;

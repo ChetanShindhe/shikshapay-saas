@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { attachSessionCookie, AuthUser, signAuthToken } from "@/lib/auth";
+import { AuthUser, clearSessionCookie } from "@/lib/auth";
 import { getTodayISO } from "@/lib/format";
 import { ensureDatabaseSeeded } from "@/lib/seed";
 import { handleApiError } from "@/lib/serverHelpers";
@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
 
     const body = (await req.json()) as {
       name?: string;
+      username?: string;
       email?: string;
       phone?: string;
       password?: string;
@@ -22,25 +23,46 @@ export async function POST(req: NextRequest) {
     };
 
     const name = body.name?.trim();
-    const email = body.email?.trim().toLowerCase();
-    const phone = body.phone?.trim();
+    const username = body.username?.trim().toLowerCase() ?? "";
+    const email = body.email?.trim().toLowerCase() || "";
+    const phone = body.phone?.trim() || "";
     const password = body.password ?? "";
     const instituteName = body.instituteName?.trim() || `${name ?? "Tutor"} Classes`;
-    const city = body.city?.trim() || "India";
+    const city = body.city?.trim() || "";
 
-    if (!name || !email || !phone || password.length < 6) {
+    if (!name || username.length < 3 || password.length < 6) {
       return NextResponse.json(
-        { error: "Name, valid email, phone, and a password of at least 6 characters are required." },
+        {
+          error:
+            "Name, username (at least 3 characters), and password (at least 6 characters) are required.",
+        },
         { status: 400 }
       );
     }
 
-    const existing = await UserModel.findOne({ $or: [{ email }, { phone }] }).lean();
-    if (existing) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
-        { error: "An account with this email or mobile number already exists." },
+        { error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    const existingUsername = await UserModel.findOne({ username }).lean();
+    if (existingUsername) {
+      return NextResponse.json(
+        { error: "This username is already taken. Please choose another." },
         { status: 409 }
       );
+    }
+
+    if (email) {
+      const existingEmail = await UserModel.findOne({ email }).lean();
+      if (existingEmail) {
+        return NextResponse.json(
+          { error: "An account with this email already exists." },
+          { status: 409 }
+        );
+      }
     }
 
     const id = `user-${Date.now()}`;
@@ -48,8 +70,9 @@ export async function POST(req: NextRequest) {
 
     await UserModel.create({
       id,
+      username,
       name,
-      email,
+      ...(email ? { email } : {}),
       phone,
       passwordHash,
       role: "teacher",
@@ -59,6 +82,8 @@ export async function POST(req: NextRequest) {
 
     await AdminTeacherModel.create({
       id: `t-${Date.now()}`,
+      ownerId: id,
+      username,
       name,
       instituteName,
       city,
@@ -73,6 +98,7 @@ export async function POST(req: NextRequest) {
 
     const user: AuthUser = {
       id,
+      username,
       name,
       email,
       phone,
@@ -80,9 +106,8 @@ export async function POST(req: NextRequest) {
       instituteName,
     };
 
-    const token = await signAuthToken(user);
     const res = NextResponse.json({ user }, { status: 201 });
-    attachSessionCookie(res, token);
+    clearSessionCookie(res);
     return res;
   } catch (err) {
     return handleApiError(err);

@@ -4,6 +4,7 @@ import { CLEAN_SCHEMA_OPTIONS, getOrCreateModel } from "./helpers.js";
 const studentSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    ownerId: { type: String, index: true },
     slug: { type: String, required: true, unique: true, index: true },
     name: { type: String, required: true, trim: true },
     parentName: { type: String, required: true, trim: true },

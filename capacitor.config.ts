@@ -1,7 +1,11 @@
 const config = {
   appId: 'com.shikshapay.app',
-  appName: 'shikshapay-saas',
+  appName: 'ShikshaPay',
   webDir: 'mobile-web',
+  server: {
+    url: 'https://shikshapay-frontend.onrender.com',
+    androidScheme: 'https',
+  },
 };
 
 export default config;

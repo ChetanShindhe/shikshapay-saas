@@ -8,7 +8,7 @@ const TEMPLATE_ENV_KEYS = {
   "AutoPay Mandate Link": "WHATSAPP_TEMPLATE_AUTOPAY",
 };
 
-/** Builds a detailed tuition fee payment receipt message for WhatsApp delivery. */
+
 export function buildPaymentReceiptMessage({ student, payment, settings, payerUpi }) {
   const amountText = `₹${Number(payment.amount || 0).toLocaleString("en-IN")}`;
   const paidDate = formatIndianDate(payment.paymentDate);
@@ -60,10 +60,7 @@ export function formatIndianWhatsAppNumber(phone) {
   return digits;
 }
 
-/**
- * Sends a WhatsApp message via Meta Cloud API when configured in backend/.env,
- * otherwise falls back gracefully to simulated delivery logging.
- */
+
 export async function sendWhatsAppMessage({ toPhone, body, messageType, templateParams = [] }) {
   const cfg = getWhatsAppConfig();
   if (!cfg.cloudApiConfigured) {
@@ -87,38 +84,38 @@ export async function sendWhatsAppMessage({ toPhone, body, messageType, template
 
   const payload = templateName
     ? {
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: recipient,
-        type: "template",
-        template: {
-          name: templateName,
-          language: { code: cfg.templateLanguage },
-          ...(templateParams.length > 0
-            ? {
-                components: [
-                  {
-                    type: "body",
-                    parameters: templateParams.map((text) => ({
-                      type: "text",
-                      text: String(text),
-                    })),
-                  },
-                ],
-              }
-            : {}),
-        },
-      }
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: recipient,
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: cfg.templateLanguage },
+        ...(templateParams.length > 0
+          ? {
+            components: [
+              {
+                type: "body",
+                parameters: templateParams.map((text) => ({
+                  type: "text",
+                  text: String(text),
+                })),
+              },
+            ],
+          }
+          : {}),
+      },
+    }
     : {
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: recipient,
-        type: "text",
-        text: {
-          preview_url: false,
-          body,
-        },
-      };
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: recipient,
+      type: "text",
+      text: {
+        preview_url: false,
+        body,
+      },
+    };
 
   try {
     const endpoint = `https://graph.facebook.com/${cfg.apiVersion}/${cfg.phoneNumberId}/messages`;
@@ -161,6 +158,7 @@ export async function sendWhatsAppMessage({ toPhone, body, messageType, template
 
 export async function createAndSendWhatsAppLog({
   id,
+  ownerId,
   studentId,
   parentName,
   parentPhone,
@@ -178,6 +176,7 @@ export async function createAndSendWhatsAppLog({
 
   const doc = await WhatsAppLogModel.create({
     id,
+    ...(ownerId ? { ownerId } : {}),
     studentId,
     parentName,
     parentPhone,

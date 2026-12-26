@@ -4,6 +4,7 @@ import { CLEAN_SCHEMA_OPTIONS, getOrCreateModel } from "./helpers.js";
 const attendanceSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    ownerId: { type: String, index: true },
     date: { type: String, required: true, index: true },
     batchId: { type: String, required: true, index: true },
     studentId: { type: String, required: true, index: true },

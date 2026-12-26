@@ -166,6 +166,8 @@ export interface TeacherSubscription {
 // Super Admin Types
 export interface AdminTeacher {
   id: string;
+  ownerId?: string;
+  username?: string;
   name: string;
   instituteName: string;
   city: string;
@@ -206,6 +208,7 @@ export type UserRole = "teacher" | "admin";
 
 export interface AuthUser {
   id: string;
+  username: string;
   name: string;
   email: string;
   phone: string;

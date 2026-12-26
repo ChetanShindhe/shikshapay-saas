@@ -26,7 +26,15 @@ import {
   getAttendancePercentageTone,
   getAvailableAttendanceMonths,
 } from "@/lib/attendance";
-import { formatIndianDate, formatINR, formatOrdinalDay, getInitials, getTodayISO } from "@/lib/format";
+import {
+  formatBatchLabel,
+  formatIndianDate,
+  formatINR,
+  formatOrdinalDay,
+  getBatchYear,
+  getInitials,
+  getTodayISO,
+} from "@/lib/format";
 import { AutoPayStatus, PaymentStatus, Student } from "@/types";
 
 interface StudentFormValues {
@@ -43,10 +51,21 @@ interface StudentFormValues {
 const PAGE_SIZE = 7;
 
 export default function StudentsPage() {
-  const { students, batches, attendance, addStudent, updateStudent, deleteStudent, showToast } = useApp();
+  const { students, batches, attendance, settings, addStudent, updateStudent, deleteStudent, showToast } = useApp();
+
+  const activeYear = settings.academicYear || String(new Date().getFullYear());
+  const batchYears = useMemo(
+    () =>
+      Array.from(new Set(batches.map((b) => getBatchYear(b, activeYear)))).sort((a, b) =>
+        b.localeCompare(a)
+      ),
+    [batches, activeYear]
+  );
 
   const [search, setSearch] = useState("");
+  const [batchYearFilter, setBatchYearFilter] = useState("all");
   const [batchFilter, setBatchFilter] = useState("all");
+  const [modalBatchYear, setModalBatchYear] = useState("all");
   const [attendanceMonth, setAttendanceMonth] = useState(getTodayISO().slice(0, 7));
   const [sortAsc, setSortAsc] = useState(true);
   const [page, setPage] = useState(1);
@@ -74,9 +93,33 @@ export default function StudentsPage() {
     },
   });
 
+  const modalBatches = useMemo(() => {
+    if (modalBatchYear === "all") return batches;
+    return batches.filter((b) => getBatchYear(b, activeYear) === modalBatchYear);
+  }, [batches, modalBatchYear, activeYear]);
+
+  const modalBatchesByYear = useMemo(() => {
+    const grouped = new Map<string, typeof batches>();
+    for (const b of modalBatches) {
+      const yr = getBatchYear(b, activeYear);
+      const list = grouped.get(yr) ?? [];
+      list.push(b);
+      grouped.set(yr, list);
+    }
+    return Array.from(grouped.entries()).sort(([a], [b]) => b.localeCompare(a));
+  }, [modalBatches, activeYear]);
+
   const openAddModal = () => {
     setEditingStudent(null);
-    const defaultBatch = batches[0];
+    const preferredYear = batchYears.includes(activeYear)
+      ? activeYear
+      : batchYears[0] ?? "all";
+    setModalBatchYear(preferredYear);
+    const yearBatches =
+      preferredYear === "all"
+        ? batches
+        : batches.filter((b) => getBatchYear(b, activeYear) === preferredYear);
+    const defaultBatch = yearBatches[0] ?? batches[0];
     reset({
       name: "",
       parentName: "",
@@ -92,6 +135,8 @@ export default function StudentsPage() {
 
   const openEditModal = (stu: Student) => {
     setEditingStudent(stu);
+    const currentBatch = batches.find((b) => b.id === stu.batchId);
+    setModalBatchYear(currentBatch ? getBatchYear(currentBatch, activeYear) : "all");
     reset({
       name: stu.name,
       parentName: stu.parentName,
@@ -103,6 +148,19 @@ export default function StudentsPage() {
       paymentStatus: stu.paymentStatus,
     });
     setModalOpen(true);
+  };
+
+  const handleModalBatchYearChange = (nextYear: string) => {
+    setModalBatchYear(nextYear);
+    const matching =
+      nextYear === "all"
+        ? batches
+        : batches.filter((b) => getBatchYear(b, activeYear) === nextYear);
+    const first = matching[0];
+    setValue("batchId", first?.id ?? "");
+    if (first && !editingStudent) {
+      setValue("monthlyFee", first.defaultFee);
+    }
   };
 
   const onSubmit = async (data: StudentFormValues) => {
@@ -138,6 +196,10 @@ export default function StudentsPage() {
   const filtered = useMemo(() => {
     return students
       .filter((s) => {
+        if (batchYearFilter !== "all") {
+          const batch = batches.find((b) => b.id === s.batchId);
+          if (!batch || getBatchYear(batch, activeYear) !== batchYearFilter) return false;
+        }
         if (batchFilter !== "all" && s.batchId !== batchFilter) return false;
         if (search.trim()) {
           const q = search.toLowerCase();
@@ -150,14 +212,16 @@ export default function StudentsPage() {
         return true;
       })
       .sort((a, b) => (sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)));
-  }, [students, batchFilter, search, sortAsc]);
+  }, [students, batches, batchYearFilter, batchFilter, activeYear, search, sortAsc]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paginated = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const getBatchName = (batchId: string) =>
-    batches.find((b) => b.id === batchId)?.name ?? "Unassigned";
+  const getBatchName = (batchId: string) => {
+    const batch = batches.find((b) => b.id === batchId);
+    return batch ? formatBatchLabel(batch, activeYear) : "Unassigned";
+  };
 
   return (
     <div className="space-y-6">
@@ -181,7 +245,7 @@ export default function StudentsPage() {
 
       {/* Filters */}
       <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-12">
-        <div className="relative sm:col-span-4">
+        <div className="relative sm:col-span-3">
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
           <input
             value={search}
@@ -189,9 +253,29 @@ export default function StudentsPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by student, parent name, or WhatsApp number..."
+            placeholder="Search student, parent, or WhatsApp..."
             className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-teal-500"
           />
+        </div>
+
+        <div className="sm:col-span-2">
+          <select
+            value={batchYearFilter}
+            onChange={(e) => {
+              setBatchYearFilter(e.target.value);
+              setBatchFilter("all");
+              setPage(1);
+            }}
+            aria-label="Filter by Batch Year"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500"
+          >
+            <option value="all">All Years</option>
+            {batchYears.map((yr) => (
+              <option key={yr} value={yr}>
+                {yr} Batches
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="sm:col-span-3">
@@ -203,16 +287,19 @@ export default function StudentsPage() {
             }}
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500"
           >
-            <option value="all">All Batches ({students.length})</option>
-            {batches.map((b) => (
+            <option value="all">All Batches ({filtered.length})</option>
+            {(batchYearFilter === "all"
+              ? batches
+              : batches.filter((b) => getBatchYear(b, activeYear) === batchYearFilter)
+            ).map((b) => (
               <option key={b.id} value={b.id}>
-                {b.name}
+                {formatBatchLabel(b, activeYear)}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="sm:col-span-3">
+        <div className="sm:col-span-2">
           <select
             value={attendanceMonth}
             onChange={(e) => setAttendanceMonth(e.target.value)}
@@ -221,10 +308,10 @@ export default function StudentsPage() {
           >
             {availableMonths.map((key) => (
               <option key={key} value={key}>
-                Attendance: {formatMonthLabel(key)}
+                {formatMonthLabel(key)}
               </option>
             ))}
-            <option value="all">Attendance: All Months</option>
+            <option value="all">All Months</option>
           </select>
         </div>
 
@@ -521,24 +608,54 @@ export default function StudentsPage() {
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Assigned Batch *</label>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Assigned Batch (Year-wise) *
+                </label>
+                {batchYears.length > 0 && (
+                  <select
+                    value={modalBatchYear}
+                    onChange={(e) => handleModalBatchYearChange(e.target.value)}
+                    aria-label="Batch Year"
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-navy-900 outline-none focus:border-teal-500"
+                  >
+                    <option value="all">All Years</option>
+                    {batchYears.map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr} Year
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
               <select
                 {...register("batchId", {
-                  required: "Batch is required",
+                  required: "Please create & select a batch first",
                   onChange: (e) => {
                     const b = batches.find((item) => item.id === e.target.value);
                     if (b && !editingStudent) setValue("monthlyFee", b.defaultFee);
                   },
                 })}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
               >
-                {batches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
+                {modalBatches.length === 0 ? (
+                  <option value="">No batches found — create a batch first</option>
+                ) : (
+                  modalBatchesByYear.map(([yr, yearBatches]) => (
+                    <optgroup key={yr} label={`${yr} Batches`}>
+                      {yearBatches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {formatBatchLabel(b, activeYear)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))
+                )}
               </select>
+              {errors.batchId && (
+                <p className="mt-1 text-xs text-rose-600">{errors.batchId.message}</p>
+              )}
             </div>
           </div>
 

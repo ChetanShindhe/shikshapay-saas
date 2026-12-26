@@ -13,11 +13,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { PhonePeQrUploadBox } from "@/components/ui/PhonePeQrUploadBox";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useApp } from "@/context/AppContext";
 import { formatIndianDate, formatINR } from "@/lib/format";
-import { compressImageFile } from "@/lib/imageUpload";
 import { isValidUtr } from "@/lib/upi";
 import { PlanId, SubscriptionPlan } from "@/types";
 
@@ -30,7 +28,6 @@ export default function SubscriptionBillingPage() {
     adminSettings,
     upgradeSubscription,
     toggleSubscriptionStatus,
-    updateAdminSettings,
     showToast,
   } = useApp();
 
@@ -41,9 +38,6 @@ export default function SubscriptionBillingPage() {
   const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionPlan | null>(null);
   const [utrInput, setUtrInput] = useState("");
   const [submittingPayment, setSubmittingPayment] = useState(false);
-
-  // App creator QR upload state (visible only to admin role)
-  const [ownerQrUploading, setOwnerQrUploading] = useState(false);
 
   const isOwner = user?.role === "admin";
   const currentPlan = plans.find((p) => p.id === subscription.planId) ?? plans[2] ?? plans[0];
@@ -118,48 +112,6 @@ export default function SubscriptionBillingPage() {
     }
   };
 
-  const handleOwnerQrFile = async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      showToast({
-        title: "Invalid file",
-        description: "Please select or drop a PNG, JPG, or WEBP QR image.",
-        variant: "error",
-      });
-      return;
-    }
-    setOwnerQrUploading(true);
-    try {
-      const compressed = await compressImageFile(file, {
-        maxDim: 640,
-        mimeType: "image/png",
-      });
-      if (compressed.length > 900_000) {
-        showToast({
-          title: "Image too large",
-          description: "Please upload a smaller cropped screenshot of your QR code.",
-          variant: "error",
-        });
-        return;
-      }
-      const ok = await updateAdminSettings({ platformPhonepeQrUrl: compressed });
-      if (ok) {
-        showToast({
-          title: "App Creator QR Code is Live!",
-          description: "Users paying for plans in Subscription & Billing will now see only this QR code.",
-          variant: "success",
-        });
-      }
-    } catch (err) {
-      showToast({
-        title: "Could not upload QR code",
-        description: err instanceof Error ? err.message : "Try another image file.",
-        variant: "error",
-      });
-    } finally {
-      setOwnerQrUploading(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div>
@@ -168,39 +120,6 @@ export default function SubscriptionBillingPage() {
           Scan the App Creator&apos;s QR code to pay and unlock your ShikshaPay SaaS plan.
         </p>
       </div>
-
-      {/* App Creator QR Upload Panel (only visible when signed in as App Creator / Super Admin) */}
-      {isOwner && (
-        <div className="rounded-2xl border border-purple-200 bg-white p-6 shadow-card space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">
-                App Creator Only
-              </span>
-              <h2 className="mt-1 text-lg font-bold text-navy-900">
-                Upload Your Payment QR Code
-              </h2>
-              <p className="text-xs text-slate-500">
-                Once you upload your QR code here, users clicking paid plans will see ONLY this QR code to pay and unlock access.
-              </p>
-            </div>
-          </div>
-
-          <PhonePeQrUploadBox
-            qrUrl={ownerQrUrl}
-            title="App Creator QR Code Upload"
-            description="Select, drag & drop, or paste (Ctrl+V) your PhonePe / GPay QR code image."
-            accountLabel={adminSettings.platformName || "ShikshaPay SaaS"}
-            uploading={ownerQrUploading}
-            badgeText="Live for All Users"
-            onFileSelected={handleOwnerQrFile}
-            onRemove={async () => {
-              const ok = await updateAdminSettings({ platformPhonepeQrUrl: "" });
-              if (ok) showToast({ title: "QR code removed", variant: "info" });
-            }}
-          />
-        </div>
-      )}
 
       {/* Current Subscription Card */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card">
@@ -289,20 +208,20 @@ export default function SubscriptionBillingPage() {
             Select a paid plan to scan the App Creator&apos;s QR code and unlock access after payment.
           </p>
         </div>
-        {!isOwner && !ownerQrUrl && (
+        {!ownerQrUrl && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <p>
-                App Creator QR code has not been uploaded yet. Once the creator uploads it, users will see the QR code here to pay and unlock plans.
+                App Creator QR code has not been uploaded yet. Once the creator uploads it in Super Admin Settings, users will see the QR code here to pay and unlock plans.
               </p>
             </div>
             <Link
-              href="/login?role=admin&next=/dashboard/billing"
+              href={isOwner ? "/admin/settings" : "/creator-login?next=/admin/settings"}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-900 px-3 py-1.5 font-semibold text-white hover:bg-amber-800"
             >
               <LogIn className="h-3.5 w-3.5" />
-              App Creator? Sign in to Upload QR
+              {isOwner ? "Upload QR in Super Admin" : "App Creator? Sign in to Upload QR"}
             </Link>
           </div>
         )}
@@ -380,26 +299,34 @@ export default function SubscriptionBillingPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {subscription.billingHistory.map((inv) => (
-                <tr key={inv.id}>
-                  <td className="px-5 py-3.5 font-medium text-navy-900">
-                    {formatIndianDate(inv.date)}
-                  </td>
-                  <td className="px-5 py-3.5 text-slate-700">{inv.planName}</td>
-                  <td className="px-5 py-3.5 text-xs text-slate-600">
-                    <span className="font-medium">{inv.method || "PhonePe QR"}</span>
-                    {inv.transactionRef && (
-                      <span className="ml-1.5 font-mono text-slate-500">({inv.transactionRef})</span>
-                    )}
-                  </td>
-                  <td className="px-5 py-3.5 font-bold text-navy-900 tabular-nums">
-                    {formatINR(inv.amount)}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge label={inv.status} tone="emerald" />
+              {subscription.billingHistory.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-8 text-center text-xs text-slate-500">
+                    No subscription payments yet.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                subscription.billingHistory.map((inv) => (
+                  <tr key={inv.id}>
+                    <td className="px-5 py-3.5 font-medium text-navy-900">
+                      {formatIndianDate(inv.date)}
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-700">{inv.planName}</td>
+                    <td className="px-5 py-3.5 text-xs text-slate-600">
+                      <span className="font-medium">{inv.method || "PhonePe QR"}</span>
+                      {inv.transactionRef && (
+                        <span className="ml-1.5 font-mono text-slate-500">({inv.transactionRef})</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 font-bold text-navy-900 tabular-nums">
+                      {formatINR(inv.amount)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <StatusBadge label={inv.status} tone="emerald" />
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -534,21 +461,19 @@ export default function SubscriptionBillingPage() {
                     <p className="font-semibold">App Creator QR Code Not Uploaded Yet</p>
                     <p className="mt-1 text-amber-800">
                       {isOwner
-                        ? "Close this dialog and upload your QR code in the 'App Creator QR Code Upload' box on this page."
+                        ? "Upload your PhonePe QR code inside Super Admin → Platform Settings to enable plan payments."
                         : "Payment will be enabled once the App Creator uploads their QR code."}
                     </p>
                   </div>
                 </div>
-                {!isOwner && (
-                  <Link
-                    href="/login?role=admin&next=/dashboard/billing"
-                    onClick={() => setCheckoutPlan(null)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-900 px-3 py-2 font-semibold text-white hover:bg-amber-800"
-                  >
-                    <LogIn className="h-3.5 w-3.5" />
-                    Sign in as App Creator to Upload QR
-                  </Link>
-                )}
+                <Link
+                  href={isOwner ? "/admin/settings" : "/creator-login?next=/admin/settings"}
+                  onClick={() => setCheckoutPlan(null)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-900 px-3 py-2 font-semibold text-white hover:bg-amber-800"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  {isOwner ? "Upload QR in Super Admin Settings" : "Sign in as App Creator to Upload QR"}
+                </Link>
               </div>
             )}
           </form>

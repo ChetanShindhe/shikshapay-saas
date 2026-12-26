@@ -44,7 +44,7 @@ const NAV_ITEMS = [
 export function TeacherShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { settings, subscription, plans, showToast, logout, user } = useApp();
+  const { settings, subscription, plans, students, showToast, logout, user } = useApp();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -189,18 +189,24 @@ export function TeacherShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-navy-900">{settings.instituteName}</p>
-              <p className="hidden text-xs text-slate-500 sm:block">{settings.instituteCity}</p>
+              <p className="truncate text-sm font-bold text-navy-900">
+                {settings.instituteName || user?.instituteName || "My Institute"}
+              </p>
+              <p className="hidden text-xs text-slate-500 sm:block">
+                {settings.instituteCity || ""}
+              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              href="/parent/demo-aarav-sharma"
-              className="hidden rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:inline-flex"
-            >
-              Parent Portal Demo
-            </Link>
+            {students.length > 0 && (
+              <Link
+                href={`/parent/${students[0].slug}`}
+                className="hidden rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:inline-flex"
+              >
+                Parent Portal
+              </Link>
+            )}
             {user?.role === "admin" && (
               <Link
                 href="/admin"

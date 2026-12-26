@@ -1,9 +1,5 @@
 import { Router } from "express";
-import {
-  INITIAL_ADMIN_SETTINGS,
-  INITIAL_TEACHER_SETTINGS,
-  INITIAL_TEACHER_SUBSCRIPTION,
-} from "../data/seedData.js";
+import { INITIAL_ADMIN_SETTINGS, SUBSCRIPTION_PLANS } from "../data/seedData.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import {
@@ -21,7 +17,17 @@ import {
 } from "../models/index.js";
 import { getDefaultBillingMonth, getTodayISO } from "../utils/format.js";
 import { ensureDatabaseSeeded, resetDatabaseToSeed } from "../utils/seed.js";
-import { getConfigData, getFullWorkspaceState, setConfigData } from "../utils/storeHelpers.js";
+import {
+  buildOwnerFilter,
+  getConfigData,
+  getFullWorkspaceState,
+  getTeacherSettings,
+  getTeacherSettingsKey,
+  getTeacherSubscription,
+  getTeacherSubscriptionKey,
+  getWorkspaceOwnerId,
+  setConfigData,
+} from "../utils/storeHelpers.js";
 
 const router = Router();
 
@@ -30,7 +36,7 @@ router.get(
   asyncHandler(async (_req, res) => {
     await ensureDatabaseSeeded();
     const plans = await PlanModel.find({}).sort({ price: 1 }).lean();
-    return res.json({ plans: stripMongoIds(plans) });
+    return res.json({ plans: plans.length > 0 ? stripMongoIds(plans) : SUBSCRIPTION_PLANS });
   })
 );
 
@@ -38,7 +44,7 @@ router.get(
   "/state",
   requireAuth(["teacher", "admin"]),
   asyncHandler(async (req, res) => {
-    const state = await getFullWorkspaceState(req.user.role === "admin");
+    const state = await getFullWorkspaceState(req.user);
     return res.json(state);
   })
 );
@@ -47,8 +53,22 @@ router.post(
   "/reset",
   requireAuth(["teacher", "admin"]),
   asyncHandler(async (req, res) => {
-    await resetDatabaseToSeed();
-    const state = await getFullWorkspaceState(req.user.role === "admin");
+    const ownerId = getWorkspaceOwnerId(req.user);
+    if (req.user.role === "admin") {
+      await resetDatabaseToSeed();
+    } else {
+      const ownerFilter = buildOwnerFilter(ownerId);
+      await Promise.all([
+        AttendanceModel.deleteMany(ownerFilter),
+        PaymentModel.deleteMany(ownerFilter),
+        MandateModel.deleteMany(ownerFilter),
+        TimetableEntryModel.deleteMany(ownerFilter),
+        WhatsAppLogModel.deleteMany(ownerFilter),
+        StudentModel.deleteMany(ownerFilter),
+        BatchModel.deleteMany(ownerFilter),
+      ]);
+    }
+    const state = await getFullWorkspaceState(req.user);
     return res.json(state);
   })
 );
@@ -58,9 +78,10 @@ router.patch(
   requireAuth(["teacher", "admin"]),
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
-    const current = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const current = await getTeacherSettings(req.user);
     const next = { ...current, ...(req.body ?? {}) };
-    await setConfigData("teacher_settings", next);
+    await setConfigData(getTeacherSettingsKey(ownerId), next);
     return res.json({ settings: next });
   })
 );
@@ -70,14 +91,17 @@ router.post(
   requireAuth(["teacher", "admin"]),
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
+    const ownerId = getWorkspaceOwnerId(req.user);
     const { planId, status, utr, payerUpi, paymentMethod } = req.body ?? {};
-    const current = await getConfigData("teacher_subscription", INITIAL_TEACHER_SUBSCRIPTION);
+    const current = await getTeacherSubscription(ownerId);
 
     let next = current;
     let recordedTransaction = null;
 
     if (planId) {
-      const plan = await PlanModel.findOne({ id: planId }).lean();
+      const plan =
+        (await PlanModel.findOne({ id: planId }).lean()) ??
+        SUBSCRIPTION_PLANS.find((p) => p.id === planId);
       if (!plan) {
         return res.status(404).json({ error: "Plan not found." });
       }
@@ -133,8 +157,15 @@ router.post(
         });
         recordedTransaction = txDoc.toJSON();
 
+        const teacherMatchClauses = [{ ownerId }];
+        if (req.user.username) {
+          teacherMatchClauses.push({ username: req.user.username.toLowerCase() });
+        }
+        if (req.user.email) {
+          teacherMatchClauses.push({ email: req.user.email.toLowerCase() });
+        }
         await AdminTeacherModel.updateOne(
-          { email: req.user.email.toLowerCase() },
+          { $or: teacherMatchClauses },
           { $set: { planId, status: "Active" } }
         );
       }
@@ -169,7 +200,7 @@ router.post(
       return res.status(400).json({ error: "Provide planId or status to update subscription." });
     }
 
-    await setConfigData("teacher_subscription", next);
+    await setConfigData(getTeacherSubscriptionKey(ownerId), next);
     return res.json({ subscription: next, transaction: recordedTransaction });
   })
 );
@@ -185,7 +216,9 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
-    const currentSettings = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const ownerFilter = buildOwnerFilter(ownerId);
+    const currentSettings = await getTeacherSettings(req.user);
     const currentYearNum = Number(currentSettings.academicYear) || new Date().getFullYear();
     const rawTargetYear =
       typeof req.body?.targetYear === "string" || typeof req.body?.targetYear === "number"
@@ -209,19 +242,19 @@ router.post(
       : `RCPT-${rawTargetYear}`;
 
     const today = getTodayISO();
-    const existingBatches = await BatchModel.find({}).sort({ createdAt: 1 }).lean();
+    const existingBatches = await BatchModel.find(ownerFilter).sort({ createdAt: 1 }).lean();
 
     let nextBatchesCount = 0;
     let nextStudentsCount = 0;
 
     if (mode === "fresh") {
       await Promise.all([
-        AttendanceModel.deleteMany({}),
-        PaymentModel.deleteMany({}),
-        MandateModel.deleteMany({}),
-        WhatsAppLogModel.deleteMany({}),
-        StudentModel.deleteMany({}),
-        BatchModel.deleteMany({}),
+        AttendanceModel.deleteMany(ownerFilter),
+        PaymentModel.deleteMany(ownerFilter),
+        MandateModel.deleteMany(ownerFilter),
+        WhatsAppLogModel.deleteMany(ownerFilter),
+        StudentModel.deleteMany(ownerFilter),
+        BatchModel.deleteMany(ownerFilter),
       ]);
 
       if (keepScheduleTemplates && existingBatches.length > 0) {
@@ -231,6 +264,7 @@ router.post(
           oldToNewBatchId.set(batch.id, newId);
           return {
             id: newId,
+            ownerId,
             name: buildYearBatchName(batch.name, rawTargetYear),
             subject: batch.subject,
             grade: batch.grade,
@@ -247,23 +281,23 @@ router.post(
 
         for (const [oldId, newId] of oldToNewBatchId.entries()) {
           await TimetableEntryModel.updateMany(
-            { batchId: oldId },
+            { ...ownerFilter, batchId: oldId },
             { $set: { batchId: newId } }
           );
         }
       } else {
-        await TimetableEntryModel.deleteMany({});
+        await TimetableEntryModel.deleteMany(ownerFilter);
       }
     } else {
-      const existingStudents = await StudentModel.find({}).sort({ joinedDate: 1 }).lean();
+      const existingStudents = await StudentModel.find(ownerFilter).sort({ joinedDate: 1 }).lean();
       await Promise.all([
-        AttendanceModel.deleteMany({}),
-        WhatsAppLogModel.deleteMany({}),
+        AttendanceModel.deleteMany(ownerFilter),
+        WhatsAppLogModel.deleteMany(ownerFilter),
       ]);
 
       for (const batch of existingBatches) {
         await BatchModel.updateOne(
-          { id: batch.id },
+          { id: batch.id, ...ownerFilter },
           {
             $set: {
               name: buildYearBatchName(batch.name, rawTargetYear),
@@ -275,10 +309,11 @@ router.post(
       nextBatchesCount = existingBatches.length;
 
       if (existingStudents.length > 0) {
-        await StudentModel.updateMany({}, { $set: { paymentStatus: "Pending" } });
+        await StudentModel.updateMany(ownerFilter, { $set: { paymentStatus: "Pending" } });
         const baseTs = Date.now();
         const newPayments = existingStudents.map((stu, idx) => ({
           id: `pay-${rawTargetYear}-${baseTs}-${idx}`,
+          ownerId,
           receiptNo: `${nextReceiptPrefix}-${String(baseTs + idx).slice(-6)}`,
           studentId: stu.id,
           billingMonth: startBillingMonth,
@@ -292,14 +327,14 @@ router.post(
       }
     }
 
-    await setConfigData("teacher_settings", {
+    await setConfigData(getTeacherSettingsKey(ownerId), {
       ...currentSettings,
       academicYear: rawTargetYear,
       currentBillingMonth: startBillingMonth,
       receiptPrefix: nextReceiptPrefix,
     });
 
-    const state = await getFullWorkspaceState(req.user.role === "admin");
+    const state = await getFullWorkspaceState(req.user);
     return res.json({
       ...state,
       rolloverSummary: {

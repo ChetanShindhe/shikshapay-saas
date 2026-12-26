@@ -4,6 +4,7 @@ import { CLEAN_SCHEMA_OPTIONS, getOrCreateModel } from "./helpers.js";
 const whatsappLogSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    ownerId: { type: String, index: true },
     studentId: { type: String, required: true, index: true },
     parentName: { type: String, required: true },
     parentPhone: { type: String, required: true },

@@ -4,6 +4,7 @@ import { CLEAN_SCHEMA_OPTIONS, getOrCreateModel } from "./helpers.js";
 const paymentSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    ownerId: { type: String, index: true },
     receiptNo: { type: String, required: true, unique: true },
     studentId: { type: String, required: true, index: true },
     billingMonth: { type: String, required: true },

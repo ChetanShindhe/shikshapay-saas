@@ -234,28 +234,28 @@ export default function FeesPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Fees"
-          value={formatINR(summary.total)}
-          subtitle={monthFilter === "all" ? "All months" : monthFilter}
+          value={payments.length > 0 ? formatINR(summary.total) : "—"}
+          subtitle={payments.length > 0 ? (monthFilter === "all" ? "All months" : monthFilter) : "No fee records yet"}
           icon={IndianRupee}
           tone="navy"
         />
         <StatCard
           title="Collected Fees"
-          value={formatINR(summary.collected)}
+          value={payments.length > 0 ? formatINR(summary.collected) : "—"}
           subtitle="Settled via UPI / Cash"
           icon={CheckCircle2}
           tone="emerald"
         />
         <StatCard
           title="Pending Fees"
-          value={formatINR(summary.pending)}
+          value={payments.length > 0 ? formatINR(summary.pending) : "—"}
           subtitle="Scheduled / Failed"
           icon={Clock}
           tone="amber"
         />
         <StatCard
           title="Overdue Fees"
-          value={formatINR(summary.overdue)}
+          value={payments.length > 0 ? formatINR(summary.overdue) : "—"}
           subtitle="Action required"
           icon={AlertTriangle}
           tone="rose"

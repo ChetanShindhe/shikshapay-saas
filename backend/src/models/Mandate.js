@@ -4,6 +4,7 @@ import { CLEAN_SCHEMA_OPTIONS, getOrCreateModel } from "./helpers.js";
 const mandateSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    ownerId: { type: String, index: true },
     mandateId: { type: String, required: true, unique: true },
     studentId: { type: String, required: true, index: true },
     monthlyAmount: { type: Number, required: true, min: 0 },

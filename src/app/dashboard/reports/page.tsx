@@ -14,7 +14,6 @@ import { BarChart3, Download, FileSpreadsheet, Layers, UserCheck, UserX } from "
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge, getPaymentTone } from "@/components/ui/StatusBadge";
 import { useApp } from "@/context/AppContext";
-import { MONTHLY_REVENUE_SERIES } from "@/data/mockData";
 import {
   computeStudentAttendanceStats,
   formatMonthLabel,
@@ -83,12 +82,24 @@ export default function ReportsPage() {
     return { total, present, absent, avgPct };
   }, [studentAttendanceSummary]);
 
+  const revenueSeries = useMemo(() => {
+    const byMonth = new Map<string, { month: string; collected: number; pending: number }>();
+    for (const p of payments) {
+      const label = p.billingMonth || activeBillingMonth;
+      const cur = byMonth.get(label) ?? { month: label, collected: 0, pending: 0 };
+      if (p.status === "Paid") cur.collected += p.amount;
+      else cur.pending += p.amount;
+      byMonth.set(label, cur);
+    }
+    return Array.from(byMonth.values());
+  }, [payments, activeBillingMonth]);
+
   const batchSummary = useMemo(() => {
     return batches.map((b) => {
       const bStudents = students.filter((s) => s.batchId === b.id);
       const bAttendance = attendance.filter((a) => a.batchId === b.id);
       const present = bAttendance.filter((a) => a.status === "Present").length;
-      const attPct = bAttendance.length > 0 ? Math.round((present / bAttendance.length) * 100) : 95;
+      const attPct = bAttendance.length > 0 ? Math.round((present / bAttendance.length) * 100) : null;
       const collected = payments
         .filter((p) => p.status === "Paid" && bStudents.some((s) => s.id === p.studentId))
         .reduce((acc, p) => acc + p.amount, 0);
@@ -152,7 +163,7 @@ export default function ReportsPage() {
       exportToCSV(
         "monthly-fee-collection.csv",
         ["Month", "Collected (INR)", "Pending (INR)"],
-        MONTHLY_REVENUE_SERIES.map((m) => [m.month, m.collected, m.pending])
+        revenueSeries.map((m) => [m.month, m.collected, m.pending])
       );
     } else if (activeTab === "pending-fees") {
       exportToCSV(
@@ -170,11 +181,11 @@ export default function ReportsPage() {
     } else {
       exportToCSV(
         "batch-performance-summary.csv",
-        ["Batch Name", "Students", "Attendance %", "Collected (INR)", "Pending Dec (INR)"],
+        ["Batch Name", "Students", "Attendance %", "Collected (INR)", "Pending (INR)"],
         batchSummary.map((b) => [
           b.batch.name,
           b.studentCount,
-          `${b.attPct}%`,
+          b.attPct !== null ? `${b.attPct}%` : "—",
           b.collected,
           b.pending,
         ])
@@ -295,21 +306,21 @@ export default function ReportsPage() {
             />
             <StatCard
               title="Total Classes"
-              value={monthlyAttendanceTotals.total}
+              value={monthlyAttendanceTotals.total > 0 ? monthlyAttendanceTotals.total : "—"}
               subtitle="Logged student sessions"
               icon={Layers}
               tone="navy"
             />
             <StatCard
               title="Classes Attended"
-              value={monthlyAttendanceTotals.present}
+              value={monthlyAttendanceTotals.total > 0 ? monthlyAttendanceTotals.present : "—"}
               subtitle="Total Present"
               icon={UserCheck}
               tone="emerald"
             />
             <StatCard
               title="Classes Absent"
-              value={monthlyAttendanceTotals.absent}
+              value={monthlyAttendanceTotals.total > 0 ? monthlyAttendanceTotals.absent : "—"}
               subtitle="Total Absent"
               icon={UserX}
               tone="rose"
@@ -402,21 +413,27 @@ export default function ReportsPage() {
               Monthly Fee Collection vs Pending (₹)
             </h2>
             <div className="mt-4 h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={MONTHLY_REVENUE_SERIES}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                  <YAxis
-                    tick={{ fontSize: 12, fill: "#64748B" }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
-                  />
-                  <Tooltip formatter={(val) => formatINR(Number(val ?? 0))} />
-                  <Bar dataKey="collected" name="Collected" fill="#0D9488" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="pending" name="Pending" fill="#F59E0B" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              {revenueSeries.length === 0 ? (
+                <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500">
+                  No fee payment records yet.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={revenueSeries}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      tick={{ fontSize: 12, fill: "#64748B" }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
+                    />
+                    <Tooltip formatter={(val) => formatINR(Number(val ?? 0))} />
+                    <Bar dataKey="collected" name="Collected" fill="#0D9488" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="pending" name="Pending" fill="#F59E0B" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
         </div>
@@ -479,7 +496,7 @@ export default function ReportsPage() {
                   <th className="px-5 py-3.5">Students</th>
                   <th className="px-5 py-3.5">Avg Attendance</th>
                   <th className="px-5 py-3.5">Total Collected</th>
-                  <th className="px-5 py-3.5">Dec Pending</th>
+                  <th className="px-5 py-3.5">Pending ({activeBillingMonth})</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -489,7 +506,10 @@ export default function ReportsPage() {
                     <td className="px-5 py-3.5 text-slate-600">{b.batch.timing}</td>
                     <td className="px-5 py-3.5 tabular-nums">{b.studentCount}</td>
                     <td className="px-5 py-3.5">
-                      <StatusBadge label={`${b.attPct}%`} tone="emerald" />
+                      <StatusBadge
+                        label={b.attPct !== null ? `${b.attPct}%` : "—"}
+                        tone={b.attPct !== null ? "emerald" : "slate"}
+                      />
                     </td>
                     <td className="px-5 py-3.5 font-bold text-emerald-700 tabular-nums">
                       {formatINR(b.collected)}

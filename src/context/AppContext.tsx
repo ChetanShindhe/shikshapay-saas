@@ -24,16 +24,6 @@ import {
 } from "@/types";
 import {
   INITIAL_ADMIN_SETTINGS,
-  INITIAL_ADMIN_TEACHERS,
-  INITIAL_ADMIN_TRANSACTIONS,
-  INITIAL_ATTENDANCE,
-  INITIAL_BATCHES,
-  INITIAL_MANDATES,
-  INITIAL_PAYMENTS,
-  INITIAL_STUDENTS,
-  INITIAL_TEACHER_SETTINGS,
-  INITIAL_TEACHER_SUBSCRIPTION,
-  INITIAL_WHATSAPP_LOGS,
   SUBSCRIPTION_PLANS,
 } from "@/data/mockData";
 import { apiFetch } from "@/lib/api";
@@ -62,18 +52,49 @@ interface PersistedState {
 }
 
 function getDefaultState(): PersistedState {
+  const year = String(new Date().getFullYear());
+  const billingMonth = new Date().toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
   return {
-    batches: INITIAL_BATCHES,
-    students: INITIAL_STUDENTS,
-    attendance: INITIAL_ATTENDANCE,
-    payments: INITIAL_PAYMENTS,
-    mandates: INITIAL_MANDATES,
+    batches: [],
+    students: [],
+    attendance: [],
+    payments: [],
+    mandates: [],
     timetableEntries: [],
-    whatsappLogs: INITIAL_WHATSAPP_LOGS,
-    settings: INITIAL_TEACHER_SETTINGS,
-    subscription: INITIAL_TEACHER_SUBSCRIPTION,
-    adminTeachers: INITIAL_ADMIN_TEACHERS,
-    adminTransactions: INITIAL_ADMIN_TRANSACTIONS,
+    whatsappLogs: [],
+    settings: {
+      teacherName: "",
+      teacherPhotoUrl: "",
+      email: "",
+      phone: "",
+      instituteName: "",
+      instituteCity: "",
+      instituteAddress: "",
+      upiId: "",
+      upiNumber: "",
+      phonepeQrUrl: "",
+      academicYear: year,
+      currentBillingMonth: billingMonth,
+      timetableMode: "manual",
+      receiptPrefix: `RCPT-${year}`,
+      autoSendAbsentAlerts: true,
+      sendFeeRemindersDaysBefore: 3,
+      autoSendPaymentReceipts: true,
+      defaultBillingDate: 5,
+      gracePeriodDays: 4,
+    },
+    subscription: {
+      planId: "starter",
+      status: "Trialing",
+      renewalDate: "",
+      whatsappUsedThisMonth: 0,
+      billingHistory: [],
+    },
+    adminTeachers: [],
+    adminTransactions: [],
     plans: SUBSCRIPTION_PLANS,
     adminSettings: INITIAL_ADMIN_SETTINGS,
   };
@@ -100,14 +121,15 @@ interface AppContextValue extends PersistedState {
 
   // Auth
   login: (input: {
-    emailOrPhone: string;
+    username: string;
     password: string;
     expectedRole?: UserRole;
   }) => Promise<AuthUser>;
   registerAccount: (input: {
     name: string;
-    email: string;
-    phone: string;
+    username: string;
+    email?: string;
+    phone?: string;
     password: string;
     instituteName: string;
     city?: string;
@@ -185,6 +207,11 @@ interface AppContextValue extends PersistedState {
   toggleAdminTeacherStatus: (teacherId: string) => Promise<void>;
   updatePlanDetails: (planId: PlanId, patch: Partial<SubscriptionPlan>) => Promise<void>;
   updateAdminSettings: (patch: Partial<AdminPlatformSettings>) => Promise<boolean>;
+  updateAdminCredentials: (input: {
+    currentPassword: string;
+    newUsername?: string;
+    newPassword?: string;
+  }) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -350,7 +377,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [user, showToast]);
 
   const login = useCallback(
-    async (input: { emailOrPhone: string; password: string; expectedRole?: UserRole }) => {
+    async (input: { username: string; password: string; expectedRole?: UserRole }) => {
       const res = await apiFetch<{ user: AuthUser }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify(input),
@@ -366,8 +393,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const registerAccount = useCallback(
     async (input: {
       name: string;
-      email: string;
-      phone: string;
+      username: string;
+      email?: string;
+      phone?: string;
       password: string;
       instituteName: string;
       city?: string;
@@ -376,12 +404,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         method: "POST",
         body: JSON.stringify(input),
       });
-      setUser(res.user);
+      setUser(null);
       setDbError(null);
-      await refreshState();
       return res.user;
     },
-    [refreshState]
+    []
   );
 
   const logout = useCallback(async () => {
@@ -982,6 +1009,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [reportError]
   );
 
+  const updateAdminCredentials = useCallback(
+    async (input: {
+      currentPassword: string;
+      newUsername?: string;
+      newPassword?: string;
+    }) => {
+      try {
+        const res = await apiFetch<{ user: AuthUser }>("/api/admin/credentials", {
+          method: "PATCH",
+          body: JSON.stringify(input),
+        });
+        setUser(res.user);
+        return true;
+      } catch (err) {
+        reportError(err, "Could not update App Creator login");
+        return false;
+      }
+    },
+    [reportError]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -1024,6 +1072,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleAdminTeacherStatus,
         updatePlanDetails,
         updateAdminSettings,
+        updateAdminCredentials,
       }}
     >
       {children}

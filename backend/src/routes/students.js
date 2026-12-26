@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { INITIAL_TEACHER_SETTINGS } from "../data/seedData.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import {
@@ -11,16 +10,23 @@ import {
 } from "../models/index.js";
 import { getDefaultBillingMonth, getTodayISO } from "../utils/format.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
-import { getConfigData } from "../utils/storeHelpers.js";
+import {
+  buildOwnerFilter,
+  getTeacherSettings,
+  getWorkspaceOwnerId,
+} from "../utils/storeHelpers.js";
 
 const router = Router();
 router.use(requireAuth(["teacher", "admin"]));
 
 router.get(
   "/",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
-    const docs = await StudentModel.find({}).sort({ joinedDate: 1 }).lean();
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const docs = await StudentModel.find(buildOwnerFilter(ownerId))
+      .sort({ joinedDate: 1 })
+      .lean();
     return res.json({ students: stripMongoIds(docs) });
   })
 );
@@ -30,6 +36,7 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
     const body = req.body ?? {};
     const name = body.name?.trim();
     const parentName = body.parentName?.trim();
@@ -42,7 +49,7 @@ router.post(
         .json({ error: "Student name, parent name, phone, and batch are required." });
     }
 
-    const settings = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
+    const settings = await getTeacherSettings(req.user);
     const activeYear = settings.academicYear || String(new Date().getFullYear());
     const receiptPrefix = settings.receiptPrefix || `RCPT-${activeYear}`;
     const billingMonth =
@@ -60,6 +67,7 @@ router.post(
 
     const studentPayload = {
       id,
+      ownerId,
       slug,
       name,
       parentName,
@@ -75,6 +83,7 @@ router.post(
 
     const paymentPayload = {
       id: `pay-${Date.now()}`,
+      ownerId,
       receiptNo: `${receiptPrefix}-${String(Date.now()).slice(-6)}`,
       studentId: id,
       billingMonth,
@@ -88,6 +97,7 @@ router.post(
       autoPayStatus !== "Not Set"
         ? {
             id: `m-${Date.now()}`,
+            ownerId,
             mandateId: mandateCode,
             studentId: id,
             monthlyAmount: monthlyFee,
@@ -116,12 +126,14 @@ router.patch(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
     const patch = { ...(req.body ?? {}) };
     delete patch.id;
     delete patch.slug;
+    delete patch.ownerId;
 
     const updated = await StudentModel.findOneAndUpdate(
-      { id: req.params.id },
+      { id: req.params.id, ...buildOwnerFilter(ownerId) },
       { $set: patch },
       { new: true }
     );
@@ -139,15 +151,20 @@ router.delete(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
-    const deleted = await StudentModel.findOneAndDelete({ id: req.params.id });
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const ownerFilter = buildOwnerFilter(ownerId);
+    const deleted = await StudentModel.findOneAndDelete({
+      id: req.params.id,
+      ...ownerFilter,
+    });
     if (!deleted) {
       return res.status(404).json({ error: "Student not found." });
     }
 
     await Promise.all([
-      AttendanceModel.deleteMany({ studentId: req.params.id }),
-      PaymentModel.deleteMany({ studentId: req.params.id }),
-      MandateModel.deleteMany({ studentId: req.params.id }),
+      AttendanceModel.deleteMany({ studentId: req.params.id, ...ownerFilter }),
+      PaymentModel.deleteMany({ studentId: req.params.id, ...ownerFilter }),
+      MandateModel.deleteMany({ studentId: req.params.id, ...ownerFilter }),
     ]);
 
     return res.json({ ok: true, id: req.params.id });

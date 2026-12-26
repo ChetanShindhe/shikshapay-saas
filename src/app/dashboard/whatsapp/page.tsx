@@ -168,11 +168,11 @@ export default function WhatsAppNotificationsPage() {
 
       {/* 5 Summary Cards */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        <StatCard title="Total Messages" value={counts.total} icon={MessageSquare} tone="navy" />
-        <StatCard title="Sent" value={counts.sent} icon={Send} tone="amber" />
-        <StatCard title="Delivered" value={counts.delivered} icon={Check} tone="emerald" />
-        <StatCard title="Read" value={counts.read} icon={CheckCheck} tone="sky" />
-        <StatCard title="Failed" value={counts.failed} icon={XCircle} tone="rose" />
+        <StatCard title="Total Messages" value={whatsappLogs.length > 0 ? counts.total : "—"} icon={MessageSquare} tone="navy" />
+        <StatCard title="Sent" value={whatsappLogs.length > 0 ? counts.sent : "—"} icon={Send} tone="amber" />
+        <StatCard title="Delivered" value={whatsappLogs.length > 0 ? counts.delivered : "—"} icon={Check} tone="emerald" />
+        <StatCard title="Read" value={whatsappLogs.length > 0 ? counts.read : "—"} icon={CheckCheck} tone="sky" />
+        <StatCard title="Failed" value={whatsappLogs.length > 0 ? counts.failed : "—"} icon={XCircle} tone="rose" />
       </div>
 
       {/* Template Preview + Simulator */}

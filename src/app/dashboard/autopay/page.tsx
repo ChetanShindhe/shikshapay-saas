@@ -120,28 +120,28 @@ export default function AutoPayMandatesPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           title="Active Mandates"
-          value={counts.active}
+          value={mandates.length > 0 ? counts.active : "—"}
           subtitle="Auto-debit enabled"
           icon={CheckCircle2}
           tone="emerald"
         />
         <StatCard
           title="Pending Mandates"
-          value={counts.pending}
+          value={mandates.length > 0 ? counts.pending : "—"}
           subtitle="Awaiting parent approval"
           icon={Clock}
           tone="amber"
         />
         <StatCard
           title="Failed Mandates"
-          value={counts.failed}
+          value={mandates.length > 0 ? counts.failed : "—"}
           subtitle="Retry or resend link"
           icon={XCircle}
           tone="rose"
         />
         <StatCard
           title="Cancelled Mandates"
-          value={counts.cancelled}
+          value={mandates.length > 0 ? counts.cancelled : "—"}
           subtitle="Revoked by parent"
           icon={Repeat}
           tone="navy"

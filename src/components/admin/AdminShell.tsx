@@ -47,7 +47,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const handleLogout = async () => {
     await logout();
     showToast({ title: "Signed out of Super Admin", variant: "info" });
-    router.push("/login");
+    router.push("/creator-login");
   };
 
   const renderLinks = (onNavigate?: () => void) => (
@@ -151,10 +151,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/dashboard/billing"
+              href="/admin/settings"
               className="rounded-xl border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-800 hover:bg-purple-100"
             >
-              Subscription &amp; QR
+              QR &amp; Platform Settings
             </Link>
             <Link
               href="/dashboard"

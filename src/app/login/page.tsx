@@ -3,62 +3,42 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm, UseFormRegisterReturn } from "react-hook-form";
-import { AlertTriangle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { AlertTriangle, ArrowRight, CheckCircle2, Loader2, Lock, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
+import { getNoAutofillProps, PasswordField } from "@/components/auth/AuthInputs";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { useApp } from "@/context/AppContext";
 import { apiFetch } from "@/lib/api";
 
 interface LoginValues {
-  emailOrPhone: string;
-  password: string;
+  loginUser: string;
+  loginSecret: string;
 }
 
 interface RegisterValues {
-  name: string;
-  email: string;
-  phone: string;
-  instituteName: string;
-  city: string;
-  password: string;
+  regFullName: string;
+  regHandle: string;
+  regEmail?: string;
+  regPhone?: string;
+  regOrg: string;
+  regCity: string;
+  regSecret: string;
 }
 
-function PasswordField({
-  label,
-  registration,
-  error,
-  visible,
-  onToggle,
-}: {
-  label: string;
-  registration: UseFormRegisterReturn;
-  error?: string;
-  visible: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <div>
-      <label className="block text-xs font-semibold text-slate-700">{label}</label>
-      <div className="relative mt-1.5">
-        <input
-          type={visible ? "text" : "password"}
-          {...registration}
-          className="w-full rounded-xl border border-slate-200 py-2.5 pl-3.5 pr-10 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
-        />
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label={visible ? "Hide password" : "Show password"}
-          title={visible ? "Hide password" : "Show password"}
-          className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 transition-colors hover:text-slate-600"
-        >
-          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
-      </div>
-      {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
-    </div>
-  );
-}
+const EMPTY_LOGIN_VALUES: LoginValues = {
+  loginUser: "",
+  loginSecret: "",
+};
+
+const EMPTY_REG_VALUES: RegisterValues = {
+  regFullName: "",
+  regHandle: "",
+  regOrg: "",
+  regCity: "",
+  regEmail: "",
+  regPhone: "",
+  regSecret: "",
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -70,25 +50,34 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [nextPath, setNextPath] = useState<string | null>(null);
-  const [selectedDemoRole, setSelectedDemoRole] = useState<"teacher" | "admin">("teacher");
+  const [registeredMessage, setRegisteredMessage] = useState<string | null>(null);
+  const [loginInputsEditable, setLoginInputsEditable] = useState(false);
+  const [regInputsEditable, setRegInputsEditable] = useState(false);
 
   const {
     register,
     handleSubmit,
-    setValue,
+    reset: resetLogin,
     formState: { errors },
   } = useForm<LoginValues>({
-    defaultValues: {
-      emailOrPhone: "rajesh.kulkarni@brightminds.in",
-      password: "demo-password-123",
-    },
+    defaultValues: EMPTY_LOGIN_VALUES,
   });
 
   const {
     register: regField,
     handleSubmit: handleRegSubmit,
+    reset: resetReg,
     formState: { errors: regErrors },
-  } = useForm<RegisterValues>();
+  } = useForm<RegisterValues>({
+    defaultValues: EMPTY_REG_VALUES,
+  });
+
+  const clearAuthForms = () => {
+    setLoginInputsEditable(false);
+    setRegInputsEditable(false);
+    resetLogin(EMPTY_LOGIN_VALUES);
+    resetReg(EMPTY_REG_VALUES);
+  };
 
   const checkBackendHealth = async () => {
     setCheckingHealth(true);
@@ -107,15 +96,14 @@ export default function LoginPage() {
   };
 
   useEffect(() => {
+    clearAuthForms();
     checkBackendHealth();
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const roleParam = params.get("role");
       const nextParam = params.get("next");
-      if (roleParam === "admin") {
-        setSelectedDemoRole("admin");
-        setValue("emailOrPhone", "admin@shikshapay.in");
-        setValue("password", "demo-password-123");
+      const modeParam = params.get("mode");
+      if (modeParam === "register" || modeParam === "signup") {
+        setMode("register");
       }
       if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
         setNextPath(nextParam);
@@ -124,23 +112,14 @@ export default function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const selectLoginRole = (role: "teacher" | "admin") => {
-    setSelectedDemoRole(role);
-    setValue(
-      "emailOrPhone",
-      role === "admin" ? "admin@shikshapay.in" : "rajesh.kulkarni@brightminds.in"
-    );
-    setValue("password", "demo-password-123");
-    setAuthError(null);
-  };
-
   const onLoginSubmit = async (values: LoginValues) => {
     setAuthError(null);
+    setRegisteredMessage(null);
     setSubmitting(true);
     try {
       const authedUser = await login({
-        emailOrPhone: values.emailOrPhone,
-        password: values.password,
+        username: values.loginUser,
+        password: values.loginSecret,
       });
       showToast({
         title: `Welcome back, ${authedUser.name}!`,
@@ -157,15 +136,30 @@ export default function LoginPage() {
 
   const onRegisterSubmit = async (values: RegisterValues) => {
     setAuthError(null);
+    setRegisteredMessage(null);
     setSubmitting(true);
     try {
-      const newUser = await registerAccount(values);
+      const newUser = await registerAccount({
+        name: values.regFullName,
+        username: values.regHandle,
+        instituteName: values.regOrg,
+        city: values.regCity,
+        email: values.regEmail,
+        phone: values.regPhone,
+        password: values.regSecret,
+      });
+      clearAuthForms();
+      setShowPassword(false);
+      setMode("login");
+      setRegisteredMessage(
+        `Account created for ${newUser.name}! Sign in below with username "${newUser.username}".`
+      );
+      router.replace("/login");
       showToast({
         title: "Account created!",
-        description: `Welcome ${newUser.name}. Your 14-day trial workspace is ready.`,
+        description: `Welcome ${newUser.name}. Please sign in to open your dashboard.`,
         variant: "success",
       });
-      router.push("/dashboard");
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Could not create account.");
     } finally {
@@ -189,7 +183,9 @@ export default function LoginPage() {
               type="button"
               onClick={() => {
                 setAuthError(null);
+                setRegisteredMessage(null);
                 setShowPassword(false);
+                clearAuthForms();
                 setMode((m) => (m === "login" ? "register" : "login"));
               }}
               className="text-xs font-semibold text-teal-700 hover:underline"
@@ -226,6 +222,13 @@ export default function LoginPage() {
             </div>
           )}
 
+          {registeredMessage && mode === "login" && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>{registeredMessage}</span>
+            </div>
+          )}
+
           {authError && (
             <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
               {authError}
@@ -233,51 +236,35 @@ export default function LoginPage() {
           )}
 
           {mode === "login" ? (
-            <form onSubmit={handleSubmit(onLoginSubmit)} className="mt-5 space-y-4">
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => selectLoginRole("teacher")}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                    selectedDemoRole === "teacher"
-                      ? "bg-white text-navy-900 shadow-sm"
-                      : "text-slate-600 hover:text-navy-900"
-                  }`}
-                >
-                  Teacher Login
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectLoginRole("admin")}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                    selectedDemoRole === "admin"
-                      ? "bg-white text-purple-800 shadow-sm"
-                      : "text-slate-600 hover:text-navy-900"
-                  }`}
-                >
-                  App Creator / Admin
-                </button>
-              </div>
-
+            <form key="login-form" onSubmit={handleSubmit(onLoginSubmit)} autoComplete="off" className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Email or Mobile
+                <label htmlFor="shiksha-signin-user" className="block text-xs font-semibold text-slate-700">
+                  Username
                 </label>
                 <input
-                  {...register("emailOrPhone", { required: "Email or mobile is required" })}
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                  id="shiksha-signin-user"
+                  {...register("loginUser", { required: "Username is required" })}
+                  placeholder="Enter your username"
+                  autoComplete="off"
+                  {...getNoAutofillProps(loginInputsEditable, () => setLoginInputsEditable(true))}
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
                 />
-                {errors.emailOrPhone && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.emailOrPhone.message}</p>
+                {errors.loginUser && (
+                  <p className="mt-1 text-xs text-rose-600">{errors.loginUser.message}</p>
                 )}
               </div>
 
               <PasswordField
+                id="shiksha-signin-key"
                 label="Password"
-                registration={register("password", { required: "Password is required" })}
-                error={errors.password?.message}
+                placeholder="Enter your password"
+                registration={register("loginSecret", { required: "Password is required" })}
+                error={errors.loginSecret?.message}
                 visible={showPassword}
                 onToggle={() => setShowPassword((v) => !v)}
+                autoComplete="new-password"
+                editable={loginInputsEditable}
+                onUnlock={() => setLoginInputsEditable(true)}
               />
 
               <button
@@ -295,78 +282,129 @@ export default function LoginPage() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleRegSubmit(onRegisterSubmit)} className="mt-5 space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Full Name *</label>
-                <input
-                  {...regField("name", { required: "Name is required" })}
-                  placeholder="e.g. Prof. Meenakshi Iyer"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
-                />
-                {regErrors.name && (
-                  <p className="mt-1 text-xs text-rose-600">{regErrors.name.message}</p>
-                )}
-              </div>
-
+            <form key="register-form" onSubmit={handleRegSubmit(onRegisterSubmit)} autoComplete="off" className="mt-5 space-y-3.5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Email *</label>
+                  <label htmlFor="shiksha-reg-name" className="block text-xs font-semibold text-slate-700">
+                    Full Name *
+                  </label>
                   <input
-                    type="email"
-                    {...regField("email", { required: "Email is required" })}
-                    placeholder="you@institute.in"
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+                    id="shiksha-reg-name"
+                    {...regField("regFullName", { required: "Name is required" })}
+                    placeholder="e.g. Chetan Shindhe"
+                    autoComplete="off"
+                    {...getNoAutofillProps(regInputsEditable, () => setRegInputsEditable(true))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
                   />
-                  {regErrors.email && (
-                    <p className="mt-1 text-xs text-rose-600">{regErrors.email.message}</p>
+                  {regErrors.regFullName && (
+                    <p className="mt-1 text-xs text-rose-600">{regErrors.regFullName.message}</p>
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Mobile *</label>
+                  <label htmlFor="shiksha-reg-handle" className="block text-xs font-semibold text-slate-700">
+                    Username *
+                  </label>
                   <input
-                    {...regField("phone", {
-                      required: "Mobile is required",
-                      pattern: { value: /^[6-9]\d{9}$/, message: "10-digit Indian mobile" },
+                    id="shiksha-reg-handle"
+                    {...regField("regHandle", {
+                      required: "Username is required",
+                      minLength: { value: 3, message: "Minimum 3 characters" },
                     })}
-                    placeholder="9820123456"
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+                    placeholder="e.g. chetan_shindhe"
+                    autoComplete="off"
+                    {...getNoAutofillProps(regInputsEditable, () => setRegInputsEditable(true))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
                   />
-                  {regErrors.phone && (
-                    <p className="mt-1 text-xs text-rose-600">{regErrors.phone.message}</p>
+                  {regErrors.regHandle && (
+                    <p className="mt-1 text-xs text-rose-600">{regErrors.regHandle.message}</p>
                   )}
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="shiksha-reg-org" className="block text-xs font-semibold text-slate-700">
                     Institute Name *
                   </label>
                   <input
-                    {...regField("instituteName", { required: "Institute name is required" })}
+                    id="shiksha-reg-org"
+                    {...regField("regOrg", { required: "Institute name is required" })}
                     placeholder="e.g. Vidya Academy"
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+                    autoComplete="off"
+                    {...getNoAutofillProps(regInputsEditable, () => setRegInputsEditable(true))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+                  />
+                  {regErrors.regOrg && (
+                    <p className="mt-1 text-xs text-rose-600">{regErrors.regOrg.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="shiksha-reg-city" className="block text-xs font-semibold text-slate-700">
+                    City
+                  </label>
+                  <input
+                    id="shiksha-reg-city"
+                    {...regField("regCity")}
+                    placeholder="e.g. Pune"
+                    autoComplete="off"
+                    {...getNoAutofillProps(regInputsEditable, () => setRegInputsEditable(true))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="shiksha-reg-email" className="block text-xs font-semibold text-slate-700">
+                    Email (Optional)
+                  </label>
+                  <input
+                    id="shiksha-reg-email"
+                    type="email"
+                    {...regField("regEmail")}
+                    placeholder="you@institute.in"
+                    autoComplete="off"
+                    {...getNoAutofillProps(regInputsEditable, () => setRegInputsEditable(true))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">City</label>
+                  <label htmlFor="shiksha-reg-phone" className="block text-xs font-semibold text-slate-700">
+                    Mobile (Optional)
+                  </label>
                   <input
-                    {...regField("city")}
-                    placeholder="e.g. Pune"
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+                    id="shiksha-reg-phone"
+                    {...regField("regPhone", {
+                      validate: (v) =>
+                        !v?.trim() ||
+                        /^[6-9]\d{9}$/.test(v.trim()) ||
+                        "10-digit Indian mobile",
+                    })}
+                    placeholder="9820123456"
+                    autoComplete="off"
+                    {...getNoAutofillProps(regInputsEditable, () => setRegInputsEditable(true))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
                   />
+                  {regErrors.regPhone && (
+                    <p className="mt-1 text-xs text-rose-600">{regErrors.regPhone.message}</p>
+                  )}
                 </div>
               </div>
 
               <PasswordField
+                id="shiksha-reg-secret"
                 label="Password (min 6 chars) *"
-                registration={regField("password", {
+                placeholder="Enter password (min 6 chars)"
+                registration={regField("regSecret", {
                   required: "Password is required",
                   minLength: { value: 6, message: "Minimum 6 characters" },
                 })}
-                error={regErrors.password?.message}
+                error={regErrors.regSecret?.message}
                 visible={showPassword}
                 onToggle={() => setShowPassword((v) => !v)}
+                autoComplete="new-password"
+                editable={regInputsEditable}
+                onUnlock={() => setRegInputsEditable(true)}
               />
 
               <button
@@ -401,6 +439,15 @@ export default function LoginPage() {
         <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-500">
           <ShieldCheck className="h-4 w-4 text-teal-600" />
           Powered by Next.js Node.js APIs &amp; MongoDB Atlas
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-500">
+          Are you the App Creator?{" "}
+          <Link
+            href={nextPath ? `/creator-login?next=${encodeURIComponent(nextPath)}` : "/creator-login"}
+            className="font-semibold text-purple-700 hover:underline"
+          >
+            App Creator Login →
+          </Link>
         </p>
       </div>
     </div>

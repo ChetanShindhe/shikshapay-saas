@@ -1,12 +1,16 @@
 import { Router } from "express";
-import { INITIAL_TEACHER_SETTINGS } from "../data/seedData.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { BatchModel, StudentModel, WhatsAppLogModel } from "../models/index.js";
 import { buildAbsentAlertContent, getCumulativeAttendanceMap } from "../utils/attendanceStats.js";
 import { formatIndianDate } from "../utils/format.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
-import { getConfigData, incrementWhatsAppUsage } from "../utils/storeHelpers.js";
+import {
+  buildOwnerFilter,
+  getTeacherSettings,
+  getWorkspaceOwnerId,
+  incrementWhatsAppUsage,
+} from "../utils/storeHelpers.js";
 import { createAndSendWhatsAppLog, getWhatsAppConfig } from "../utils/whatsappSender.js";
 
 const router = Router();
@@ -87,19 +91,21 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const ownerId = getWorkspaceOwnerId(req.user);
+    const ownerFilter = buildOwnerFilter(ownerId);
     const { studentId, messageType, customContent } = req.body ?? {};
     if (!studentId || !messageType) {
       return res.status(400).json({ error: "studentId and messageType are required." });
     }
 
-    const student = await StudentModel.findOne({ id: studentId }).lean();
+    const student = await StudentModel.findOne({ id: studentId, ...ownerFilter }).lean();
     if (!student) {
       return res.status(404).json({ error: "Student not found." });
     }
 
     const [batch, settings, statsMap] = await Promise.all([
-      BatchModel.findOne({ id: student.batchId }).lean(),
-      getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS),
+      BatchModel.findOne({ id: student.batchId, ...ownerFilter }).lean(),
+      getTeacherSettings(req.user),
       messageType === "Student Absent Alert" && !customContent
         ? getCumulativeAttendanceMap([student.id])
         : Promise.resolve(new Map()),
@@ -134,6 +140,7 @@ router.post(
     const content = customContent || defaultBodies[messageType] || "";
     const log = await createAndSendWhatsAppLog({
       id: `wa-${Date.now()}`,
+      ownerId,
       studentId: student.id,
       parentName: student.parentName,
       parentPhone: student.parentPhone,
@@ -142,7 +149,7 @@ router.post(
       timestamp: new Date().toISOString(),
       templateParams: [student.parentName, student.name, content],
     });
-    const whatsappUsedThisMonth = await incrementWhatsAppUsage(1);
+    const whatsappUsedThisMonth = await incrementWhatsAppUsage(1, ownerId);
 
     return res.status(201).json({ log, whatsappUsedThisMonth });
   })
