@@ -114,6 +114,7 @@ export interface WhatsAppLog {
 
 export interface TeacherSettings {
   teacherName: string;
+  teacherPhotoUrl?: string;
   email: string;
   phone: string;
   instituteName: string;
@@ -157,6 +158,8 @@ export interface TeacherSubscription {
     planName: string;
     amount: number;
     status: "Paid" | "Pending";
+    method?: string;
+    transactionRef?: string;
   }[];
 }
 
@@ -190,6 +193,9 @@ export interface AdminPlatformSettings {
   platformName: string;
   supportEmail: string;
   supportPhone: string;
+  platformUpiId?: string;
+  platformUpiNumber?: string;
+  platformPhonepeQrUrl?: string;
   razorpayMandateFeePercent: number;
   whatsappPerMessageCost: number;
   maintenanceMode: boolean;

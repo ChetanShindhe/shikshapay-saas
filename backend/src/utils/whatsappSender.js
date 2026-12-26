@@ -1,4 +1,5 @@
 import { WhatsAppLogModel } from "../models/index.js";
+import { formatIndianDate } from "./format.js";
 
 const TEMPLATE_ENV_KEYS = {
   "Student Absent Alert": "WHATSAPP_TEMPLATE_ABSENT",
@@ -6,6 +7,33 @@ const TEMPLATE_ENV_KEYS = {
   "Payment Confirmation": "WHATSAPP_TEMPLATE_PAYMENT",
   "AutoPay Mandate Link": "WHATSAPP_TEMPLATE_AUTOPAY",
 };
+
+/** Builds a detailed tuition fee payment receipt message for WhatsApp delivery. */
+export function buildPaymentReceiptMessage({ student, payment, settings, payerUpi }) {
+  const amountText = `₹${Number(payment.amount || 0).toLocaleString("en-IN")}`;
+  const paidDate = formatIndianDate(payment.paymentDate);
+  const payerNote = payerUpi ? ` (${payerUpi})` : "";
+
+  const lines = [
+    `*Payment Receipt — ${settings.instituteName}*`,
+    `Namaste ${student.parentName} ji,`,
+    `We have received your tuition fee payment. Here are your receipt details:`,
+    ``,
+    `• Receipt No: ${payment.receiptNo}`,
+    `• Student: ${student.name}`,
+    `• Billing Month: ${payment.billingMonth}`,
+    `• Amount Paid: ${amountText}`,
+    `• Mode: ${payment.method}${payerNote}`,
+    `• Date: ${paidDate}`,
+  ];
+
+  if (payment.transactionRef) {
+    lines.push(`• Ref / UTR: ${payment.transactionRef}`);
+  }
+
+  lines.push(``, `Thank you! — ${settings.instituteName}`);
+  return lines.join("\n");
+}
 
 export function getWhatsAppConfig() {
   const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();

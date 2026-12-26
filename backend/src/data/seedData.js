@@ -273,6 +273,7 @@ export function buildInitialWhatsAppLogs() {
 
 export const INITIAL_TEACHER_SETTINGS = {
   teacherName: "Prof. Rajesh Kulkarni",
+  teacherPhotoUrl: "",
   email: "rajesh.kulkarni@brightminds.in",
   phone: "9820145678",
   instituteName: "BrightMinds Tuition Academy",
@@ -326,6 +327,9 @@ export const INITIAL_ADMIN_SETTINGS = {
   platformName: "ShikshaPay SaaS",
   supportEmail: "support@shikshapay.in",
   supportPhone: "+91 80 4568 2100",
+  platformUpiId: "",
+  platformUpiNumber: "",
+  platformPhonepeQrUrl: "",
   razorpayMandateFeePercent: 1.2,
   whatsappPerMessageCost: 0.14,
   maintenanceMode: false,

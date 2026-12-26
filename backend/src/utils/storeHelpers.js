@@ -77,9 +77,7 @@ export async function getFullWorkspaceState(includeAdmin) {
     getConfigData("teacher_subscription", INITIAL_TEACHER_SUBSCRIPTION),
     includeAdmin ? AdminTeacherModel.find({}).sort({ joinedDate: 1 }).lean() : Promise.resolve([]),
     includeAdmin ? AdminTransactionModel.find({}).sort({ date: -1 }).lean() : Promise.resolve([]),
-    includeAdmin
-      ? getConfigData("admin_settings", INITIAL_ADMIN_SETTINGS)
-      : Promise.resolve(INITIAL_ADMIN_SETTINGS),
+    getConfigData("admin_settings", INITIAL_ADMIN_SETTINGS),
   ]);
 
   return {

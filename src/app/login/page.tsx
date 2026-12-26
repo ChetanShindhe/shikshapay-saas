@@ -69,10 +69,13 @@ export default function LoginPage() {
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [nextPath, setNextPath] = useState<string | null>(null);
+  const [selectedDemoRole, setSelectedDemoRole] = useState<"teacher" | "admin">("teacher");
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginValues>({
     defaultValues: {
@@ -105,8 +108,31 @@ export default function LoginPage() {
 
   useEffect(() => {
     checkBackendHealth();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const roleParam = params.get("role");
+      const nextParam = params.get("next");
+      if (roleParam === "admin") {
+        setSelectedDemoRole("admin");
+        setValue("emailOrPhone", "admin@shikshapay.in");
+        setValue("password", "demo-password-123");
+      }
+      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
+        setNextPath(nextParam);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const selectLoginRole = (role: "teacher" | "admin") => {
+    setSelectedDemoRole(role);
+    setValue(
+      "emailOrPhone",
+      role === "admin" ? "admin@shikshapay.in" : "rajesh.kulkarni@brightminds.in"
+    );
+    setValue("password", "demo-password-123");
+    setAuthError(null);
+  };
 
   const onLoginSubmit = async (values: LoginValues) => {
     setAuthError(null);
@@ -121,7 +147,7 @@ export default function LoginPage() {
         description: "Authenticated with MongoDB Atlas.",
         variant: "success",
       });
-      router.push(authedUser.role === "admin" ? "/admin" : "/dashboard");
+      router.push(nextPath || (authedUser.role === "admin" ? "/admin" : "/dashboard"));
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Sign in failed.");
     } finally {
@@ -208,6 +234,31 @@ export default function LoginPage() {
 
           {mode === "login" ? (
             <form onSubmit={handleSubmit(onLoginSubmit)} className="mt-5 space-y-4">
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => selectLoginRole("teacher")}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                    selectedDemoRole === "teacher"
+                      ? "bg-white text-navy-900 shadow-sm"
+                      : "text-slate-600 hover:text-navy-900"
+                  }`}
+                >
+                  Teacher Login
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectLoginRole("admin")}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                    selectedDemoRole === "admin"
+                      ? "bg-white text-purple-800 shadow-sm"
+                      : "text-slate-600 hover:text-navy-900"
+                  }`}
+                >
+                  App Creator / Admin
+                </button>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
                   Email or Mobile

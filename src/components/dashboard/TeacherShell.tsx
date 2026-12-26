@@ -16,7 +16,6 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  RefreshCw,
   Repeat,
   Settings,
   Users,
@@ -45,7 +44,7 @@ const NAV_ITEMS = [
 export function TeacherShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { settings, subscription, plans, showToast, resetDemoData, logout, user } = useApp();
+  const { settings, subscription, plans, showToast, logout, user } = useApp();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -210,19 +209,19 @@ export function TeacherShell({ children }: { children: React.ReactNode }) {
                 Super Admin
               </Link>
             )}
-            <button
-              type="button"
-              onClick={resetDemoData}
-              title="Reset local demo data"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Reset Demo</span>
-            </button>
             <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-2.5 py-1.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">
-                {getInitials(user?.name ?? settings.teacherName)}
-              </span>
+              {settings.teacherPhotoUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={settings.teacherPhotoUrl}
+                  alt={user?.name ?? settings.teacherName}
+                  className="h-7 w-7 rounded-full object-cover border border-slate-200"
+                />
+              ) : (
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">
+                  {getInitials(user?.name ?? settings.teacherName)}
+                </span>
+              )}
               <span className="hidden text-xs font-semibold text-navy-900 sm:inline">
                 {user?.name ?? settings.teacherName}
               </span>

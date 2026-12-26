@@ -1,11 +1,14 @@
 import { Router } from "express";
 import {
+  INITIAL_ADMIN_SETTINGS,
   INITIAL_TEACHER_SETTINGS,
   INITIAL_TEACHER_SUBSCRIPTION,
 } from "../data/seedData.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import {
+  AdminTeacherModel,
+  AdminTransactionModel,
   AttendanceModel,
   BatchModel,
   MandateModel,
@@ -67,23 +70,82 @@ router.post(
   requireAuth(["teacher", "admin"]),
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
-    const { planId, status } = req.body ?? {};
+    const { planId, status, utr, payerUpi, paymentMethod } = req.body ?? {};
     const current = await getConfigData("teacher_subscription", INITIAL_TEACHER_SUBSCRIPTION);
 
     let next = current;
+    let recordedTransaction = null;
 
     if (planId) {
       const plan = await PlanModel.findOne({ id: planId }).lean();
       if (!plan) {
         return res.status(404).json({ error: "Plan not found." });
       }
+
+      let formattedRef;
+      let resolvedMethod = "Free Trial";
+
+      if (plan.price > 0) {
+        const adminSettings = await getConfigData("admin_settings", INITIAL_ADMIN_SETTINGS);
+        const hasOwnerQr = Boolean(String(adminSettings?.platformPhonepeQrUrl || "").trim());
+        if (!hasOwnerQr) {
+          return res.status(400).json({
+            error:
+              "App creator has not uploaded the PhonePe QR code yet. Sign in as App Creator (Super Admin) to upload it first.",
+          });
+        }
+
+        const cleanedUtr = typeof utr === "string" ? utr.trim() : "";
+        if (!/^[A-Za-z0-9/_-]{8,35}$/.test(cleanedUtr)) {
+          return res.status(400).json({
+            error: "Please pay via PhonePe QR and enter a valid 12-digit UTR / UPI reference number.",
+          });
+        }
+        formattedRef = cleanedUtr.toUpperCase().startsWith("UTR/")
+          ? cleanedUtr
+          : `UTR/${cleanedUtr}`;
+
+        const duplicateTx = await AdminTransactionModel.findOne({
+          reference: formattedRef,
+        }).lean();
+        if (duplicateTx) {
+          return res.status(409).json({
+            error: "This UTR / transaction reference has already been used.",
+          });
+        }
+
+        const cleanedPayer = typeof payerUpi === "string" ? payerUpi.trim() : "";
+        const methodBase =
+          typeof paymentMethod === "string" && paymentMethod.trim()
+            ? paymentMethod.trim()
+            : "PhonePe QR";
+        resolvedMethod = cleanedPayer ? `${methodBase} (${cleanedPayer})` : methodBase;
+
+        const txDoc = await AdminTransactionModel.create({
+          id: `atx-${Date.now()}`,
+          teacherName: req.user.name,
+          instituteName: req.user.instituteName || req.user.name,
+          type: "Subscription",
+          amount: plan.price,
+          date: getTodayISO(),
+          status: "Success",
+          reference: formattedRef,
+        });
+        recordedTransaction = txDoc.toJSON();
+
+        await AdminTeacherModel.updateOne(
+          { email: req.user.email.toLowerCase() },
+          { $set: { planId, status: "Active" } }
+        );
+      }
+
       const nextRenewal = new Date();
       nextRenewal.setMonth(nextRenewal.getMonth() + 1);
 
       next = {
         ...current,
         planId,
-        status: planId === "starter" ? "Trialing" : "Active",
+        status: plan.price === 0 ? "Trialing" : "Active",
         renewalDate: nextRenewal.toISOString().slice(0, 10),
         billingHistory: [
           {
@@ -92,18 +154,23 @@ router.post(
             planName: plan.name,
             amount: plan.price,
             status: "Paid",
+            method: resolvedMethod,
+            ...(formattedRef ? { transactionRef: formattedRef } : {}),
           },
           ...current.billingHistory,
         ],
       };
     } else if (status) {
+      if (!["Active", "Trialing", "Past Due", "Cancelled"].includes(status)) {
+        return res.status(400).json({ error: "Invalid subscription status." });
+      }
       next = { ...current, status };
     } else {
       return res.status(400).json({ error: "Provide planId or status to update subscription." });
     }
 
     await setConfigData("teacher_subscription", next);
-    return res.json({ subscription: next });
+    return res.json({ subscription: next, transaction: recordedTransaction });
   })
 );
 

@@ -175,13 +175,16 @@ interface AppContextValue extends PersistedState {
 
   // Settings & Subscription
   updateSettings: (patch: Partial<TeacherSettings>) => Promise<boolean>;
-  upgradeSubscription: (planId: PlanId) => Promise<void>;
+  upgradeSubscription: (
+    planId: PlanId,
+    payment?: { utr?: string; payerUpi?: string; paymentMethod?: string }
+  ) => Promise<boolean>;
   toggleSubscriptionStatus: (status: TeacherSubscription["status"]) => Promise<void>;
 
   // Super Admin
   toggleAdminTeacherStatus: (teacherId: string) => Promise<void>;
   updatePlanDetails: (planId: PlanId, patch: Partial<SubscriptionPlan>) => Promise<void>;
-  updateAdminSettings: (patch: Partial<AdminPlatformSettings>) => Promise<void>;
+  updateAdminSettings: (patch: Partial<AdminPlatformSettings>) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -282,6 +285,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           studentId?: string;
           payment?: PaymentRecord;
           student?: Student | null;
+          log?: WhatsAppLog | null;
         };
         const incoming = data.payment;
         if (!incoming) return;
@@ -291,6 +295,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const matchedStudent = prev.students.find((s) => s.id === incoming.studentId);
           if (matchedStudent) studentName = matchedStudent.name;
           const exists = prev.payments.some((p) => p.id === incoming.id);
+          const incomingLog = data.log;
+          const logAlreadyExists = incomingLog
+            ? prev.whatsappLogs.some((w) => w.id === incomingLog.id)
+            : true;
           return {
             ...prev,
             payments: exists
@@ -301,6 +309,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 ? { ...s, paymentStatus: data.student?.paymentStatus ?? incoming.status }
                 : s
             ),
+            whatsappLogs:
+              incomingLog && !logAlreadyExists
+                ? [incomingLog, ...prev.whatsappLogs]
+                : prev.whatsappLogs,
+            subscription:
+              incomingLog && !logAlreadyExists
+                ? {
+                    ...prev.subscription,
+                    whatsappUsedThisMonth: prev.subscription.whatsappUsedThisMonth + 1,
+                  }
+                : prev.subscription,
           };
         });
 
@@ -704,13 +723,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 }
               : prev.subscription,
         }));
+        if (res.log?.provider === "meta-cloud" && res.log.status === "Sent") {
+          showToast({
+            title: "WhatsApp receipt sent automatically!",
+            description: `Receipt #${res.payment.receiptNo} delivered to ${res.log.parentName} (+91 ${res.log.parentPhone}).`,
+            variant: "whatsapp",
+          });
+        } else if (res.log?.status === "Failed") {
+          showToast({
+            title: "WhatsApp auto-receipt failed",
+            description: res.log.errorDetail ?? "Check Meta WhatsApp credentials in backend/.env.",
+            variant: "warning",
+          });
+        }
         return true;
       } catch (err) {
         reportError(err, "Could not mark payment as paid");
         return false;
       }
     },
-    [reportError]
+    [reportError, showToast]
   );
 
   const sendFeeReminder = useCallback(
@@ -851,15 +883,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const upgradeSubscription = useCallback(
-    async (planId: PlanId) => {
+    async (
+      planId: PlanId,
+      payment?: { utr?: string; payerUpi?: string; paymentMethod?: string }
+    ) => {
       try {
-        const res = await apiFetch<{ subscription: TeacherSubscription }>("/api/subscription", {
+        const res = await apiFetch<{
+          subscription: TeacherSubscription;
+          transaction?: AdminTransaction | null;
+        }>("/api/subscription", {
           method: "POST",
-          body: JSON.stringify({ planId }),
+          body: JSON.stringify({ planId, ...(payment ?? {}) }),
         });
-        setState((prev) => ({ ...prev, subscription: res.subscription }));
+        setState((prev) => ({
+          ...prev,
+          subscription: res.subscription,
+          adminTransactions: res.transaction
+            ? [res.transaction, ...prev.adminTransactions]
+            : prev.adminTransactions,
+        }));
+        return true;
       } catch (err) {
-        reportError(err, "Could not update plan");
+        reportError(err, "Could not complete subscription payment");
+        return false;
       }
     },
     [reportError]
@@ -927,8 +973,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         );
         setState((prev) => ({ ...prev, adminSettings: res.adminSettings }));
+        return true;
       } catch (err) {
         reportError(err, "Could not update platform settings");
+        return false;
       }
     },
     [reportError]

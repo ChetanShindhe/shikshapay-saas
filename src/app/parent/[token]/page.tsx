@@ -20,7 +20,6 @@ import {
   Smartphone,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { QrCodeSvg } from "@/components/ui/QrCodeSvg";
 import { ReceiptModal } from "@/components/ui/ReceiptModal";
 import { StatusBadge, getAutoPayTone, getPaymentTone } from "@/components/ui/StatusBadge";
 import { useApp } from "@/context/AppContext";
@@ -49,6 +48,7 @@ import {
   PaymentRecord,
   Student,
   TeacherSettings,
+  WhatsAppLog,
 } from "@/types";
 
 interface ParentPortalPayload {
@@ -60,6 +60,8 @@ interface ParentPortalPayload {
   switcherStudents: { id: string; slug: string; name: string; autoPayStatus: string }[];
   settings: Pick<
     TeacherSettings,
+    | "teacherName"
+    | "teacherPhotoUrl"
     | "instituteName"
     | "instituteCity"
     | "instituteAddress"
@@ -92,7 +94,6 @@ export default function ParentActionPortalPage() {
   const [upiPayModalOpen, setUpiPayModalOpen] = useState(false);
   const [payApp, setPayApp] = useState<UpiAppOption>(UPI_APP_OPTIONS[0]);
   const [targetPayInvoice, setTargetPayInvoice] = useState<PaymentRecord | null>(null);
-  const [qrTab, setQrTab] = useState<"dynamic" | "uploaded">("dynamic");
   const [payeeMode, setPayeeMode] = useState<"upiId" | "upiNumber" | "manual">("upiId");
   const [manualPayeeInput, setManualPayeeInput] = useState("");
   const [payerUpiInput, setPayerUpiInput] = useState("");
@@ -259,7 +260,6 @@ export default function ParentActionPortalPage() {
   const openPayModal = (app: UpiAppOption, invoice: PaymentRecord | null = latestUnpaidPayment) => {
     setPayApp(app);
     setTargetPayInvoice(invoice);
-    setQrTab("dynamic");
     setPayeeMode("upiId");
     setManualPayeeInput("");
     setPayerUpiInput("");
@@ -310,6 +310,7 @@ export default function ParentActionPortalPage() {
       const res = await apiFetch<{
         payment: PaymentRecord;
         student: Student;
+        log?: WhatsAppLog | null;
       }>(`/api/parent/${encodeURIComponent(token)}/pay`, {
         method: "POST",
         body: JSON.stringify({
@@ -333,11 +334,28 @@ export default function ParentActionPortalPage() {
       });
       setUpiPayModalOpen(false);
       setReceiptPayment(res.payment);
-      showToast({
-        title: `Paid via ${payApp.name}!`,
-        description: `${formatINR(res.payment.amount)} recorded (${res.payment.transactionRef}).`,
-        variant: "success",
-      });
+
+      if (res.log?.provider === "meta-cloud" && res.log.status === "Sent") {
+        showToast({
+          title: `Paid via ${payApp.name}! Receipt sent on WhatsApp`,
+          description: `Receipt #${res.payment.receiptNo} automatically sent to +91 ${res.student.parentPhone}.`,
+          variant: "whatsapp",
+        });
+      } else if (res.log?.status === "Failed") {
+        showToast({
+          title: `Paid via ${payApp.name}, WhatsApp auto-send failed`,
+          description:
+            res.log.errorDetail ??
+            "Use the Send on WhatsApp button in the receipt below.",
+          variant: "warning",
+        });
+      } else {
+        showToast({
+          title: `Paid via ${payApp.name}!`,
+          description: `${formatINR(res.payment.amount)} recorded (${res.payment.transactionRef}). Tap "Send on WhatsApp" in your receipt or enable Meta API for automatic delivery.`,
+          variant: "success",
+        });
+      }
     } catch (err) {
       showToast({
         title: "Could not record UPI payment",
@@ -426,14 +444,24 @@ export default function ParentActionPortalPage() {
         {/* Institute & Student Header Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
           <div className="flex items-center gap-3.5 border-b border-slate-100 pb-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-sm">
-              <GraduationCap className="h-6 w-6" />
-            </div>
+            {instituteSettings.teacherPhotoUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={instituteSettings.teacherPhotoUrl}
+                alt={instituteSettings.teacherName || instituteSettings.instituteName}
+                className="h-12 w-12 shrink-0 rounded-2xl border border-slate-200 object-cover shadow-sm"
+              />
+            ) : (
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-sm">
+                <GraduationCap className="h-6 w-6" />
+              </div>
+            )}
             <div className="min-w-0">
               <h1 className="truncate text-lg font-bold text-navy-900">
                 {instituteSettings.instituteName}
               </h1>
               <p className="truncate text-xs text-slate-500">
+                {instituteSettings.teacherName ? `${instituteSettings.teacherName} • ` : ""}
                 {instituteSettings.instituteCity} • +91 {instituteSettings.phone}
               </p>
             </div>
@@ -480,7 +508,7 @@ export default function ParentActionPortalPage() {
             </div>
           </div>
 
-          {/* Realtime Live UPI QR Panel */}
+          {/* Institute PhonePe QR Panel */}
           <div className="mt-4 flex flex-col items-center gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:flex-row sm:justify-between">
             <div className="space-y-1.5 text-center sm:text-left">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
@@ -488,15 +516,27 @@ export default function ParentActionPortalPage() {
                   className={`h-1.5 w-1.5 rounded-full ${liveSynced ? "animate-pulse bg-emerald-500" : "bg-teal-500"
                     }`}
                 />
-                {liveSynced ? "Realtime QR Sync Active" : "Live UPI QR Ready"}
+                {instituteSettings.phonepeQrUrl
+                  ? "PhonePe QR Ready"
+                  : liveSynced
+                    ? "Realtime Sync Active"
+                    : "UPI Payment Ready"}
               </div>
               <p className="text-sm font-bold text-navy-900">
-                Scan &amp; Pay {formatINR(payableAmount)} ({payableMonthLabel})
+                Pay {formatINR(payableAmount)} ({payableMonthLabel})
               </p>
               <p className="text-xs text-slate-600">
-                Scan directly with <span className="font-semibold">PhonePe</span> or{" "}
-                <span className="font-semibold">Google Pay</span>. Pre-fills exact amount to{" "}
-                <span className="font-mono font-semibold text-navy-900">{resolvedPayeeUpi}</span>.
+                {instituteSettings.phonepeQrUrl ? (
+                  <>
+                    Scan the institute&apos;s <span className="font-semibold">PhonePe QR</span> or pay to{" "}
+                    <span className="font-mono font-semibold text-navy-900">{resolvedPayeeUpi}</span>.
+                  </>
+                ) : (
+                  <>
+                    Tap PhonePe or Google Pay below to pay{" "}
+                    <span className="font-mono font-semibold text-navy-900">{resolvedPayeeUpi}</span>.
+                  </>
+                )}
               </p>
               <div className="pt-1">
                 <button
@@ -509,13 +549,16 @@ export default function ParentActionPortalPage() {
                 </button>
               </div>
             </div>
-            <div className="shrink-0">
-              <QrCodeSvg
-                value={upiLinks.universal}
-                size={138}
-                label={`Live UPI QR for ${formatINR(payableAmount)}`}
-              />
-            </div>
+            {instituteSettings.phonepeQrUrl && (
+              <div className="shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={instituteSettings.phonepeQrUrl}
+                  alt="Institute PhonePe QR code"
+                  className="h-36 w-36 rounded-xl border border-slate-200 bg-white object-contain p-1 shadow-soft"
+                />
+              </div>
+            )}
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -868,56 +911,27 @@ export default function ParentActionPortalPage() {
             </div>
           </div>
 
-          {/* PhonePe / GPay Scannable QR Code Section */}
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center">
-            <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-navy-900">
-              <QrCode className="h-4 w-4 text-purple-700" />
-              Scan &amp; Pay with PhonePe / Google Pay
-            </div>
-
-            {instituteSettings.phonepeQrUrl && (
-              <div className="mt-2 inline-flex rounded-lg bg-slate-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setQrTab("dynamic")}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${qrTab === "dynamic" ? "bg-white text-navy-900 shadow-sm" : "text-slate-600"
-                    }`}
-                >
-                  Amount QR ({formatINR(payableAmount)})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQrTab("uploaded")}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${qrTab === "uploaded" ? "bg-white text-navy-900 shadow-sm" : "text-slate-600"
-                    }`}
-                >
-                  PhonePe Sticker QR
-                </button>
+          {/* Uploaded PhonePe QR Code Section */}
+          {instituteSettings.phonepeQrUrl && (
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center">
+              <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-navy-900">
+                <QrCode className="h-4 w-4 text-purple-700" />
+                Scan &amp; Pay with PhonePe / Google Pay
               </div>
-            )}
 
-            <div className="mt-3 flex justify-center">
-              {qrTab === "uploaded" && instituteSettings.phonepeQrUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
+              <div className="mt-3 flex justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={instituteSettings.phonepeQrUrl}
                   alt="Institute PhonePe QR code"
                   className="h-44 w-44 rounded-xl border border-slate-200 bg-white object-contain p-1 shadow-soft"
                 />
-              ) : (
-                <QrCodeSvg
-                  value={upiLinks.universal}
-                  size={176}
-                  label={`Scan to pay ${formatINR(payableAmount)} via PhonePe or Google Pay`}
-                />
-              )}
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500">
+                Scan with PhonePe or Google Pay and pay {formatINR(payableAmount)}.
+              </p>
             </div>
-            <p className="mt-2 text-[11px] text-slate-500">
-              {qrTab === "uploaded" && instituteSettings.phonepeQrUrl
-                ? `Scan with PhonePe and enter ${formatINR(payableAmount)} manually.`
-                : `Pre-fills ${formatINR(payableAmount)} to ${resolvedPayeeUpi} in PhonePe & GPay.`}
-            </p>
-          </div>
+          )}
 
           <div>
             <p className="text-xs font-semibold text-slate-700">Pay To (UPI ID / Manual Number)</p>

@@ -18,3 +18,36 @@ export function openWhatsAppChat(phone: string, message: string): void {
   const url = buildWhatsAppDeepLink(phone, message);
   window.open(url, "_blank", "noopener,noreferrer");
 }
+
+/** Builds a formatted WhatsApp receipt message for sharing or fallback delivery. */
+export function buildPaymentReceiptWhatsAppText(input: {
+  instituteName: string;
+  parentName: string;
+  studentName: string;
+  receiptNo: string;
+  billingMonth: string;
+  amountFormatted: string;
+  paymentDateFormatted: string;
+  method: string;
+  transactionRef?: string;
+}): string {
+  const lines = [
+    `*Payment Receipt — ${input.instituteName}*`,
+    `Namaste ${input.parentName} ji,`,
+    `Tuition fee payment received. Receipt details:`,
+    ``,
+    `• Receipt No: ${input.receiptNo}`,
+    `• Student: ${input.studentName}`,
+    `• Billing Month: ${input.billingMonth}`,
+    `• Amount Paid: ${input.amountFormatted}`,
+    `• Mode: ${input.method}`,
+    `• Date: ${input.paymentDateFormatted}`,
+  ];
+
+  if (input.transactionRef) {
+    lines.push(`• Ref / UTR: ${input.transactionRef}`);
+  }
+
+  lines.push(``, `Thank you! — ${input.instituteName}`);
+  return lines.join("\n");
+}

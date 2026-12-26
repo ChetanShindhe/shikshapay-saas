@@ -7,7 +7,10 @@ import { getTodayISO } from "../utils/format.js";
 import { attachPaymentSseStream, broadcastPaymentEvent } from "../utils/realtimeHub.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
 import { getConfigData, incrementWhatsAppUsage } from "../utils/storeHelpers.js";
-import { createAndSendWhatsAppLog } from "../utils/whatsappSender.js";
+import {
+  buildPaymentReceiptMessage,
+  createAndSendWhatsAppLog,
+} from "../utils/whatsappSender.js";
 
 const router = Router();
 router.use(requireAuth(["teacher", "admin"]));
@@ -52,13 +55,16 @@ router.post(
 
     const settings = await getConfigData("teacher_settings", INITIAL_TEACHER_SETTINGS);
 
+    const cleanPayment = stripMongoIds([payment])[0];
+    const cleanStudent = student ? stripMongoIds([student])[0] : null;
+
     let log = null;
     if (student && settings.autoSendPaymentReceipts) {
-      const content = `Thank you ${student.parentName} ji! Tuition fee of ₹${payment.amount.toLocaleString(
-        "en-IN"
-      )} for ${student.name} (${payment.billingMonth}) has been received via ${method}. Receipt #${
-        payment.receiptNo
-      } is ready.`;
+      const content = buildPaymentReceiptMessage({
+        student,
+        payment: cleanPayment,
+        settings,
+      });
       log = await createAndSendWhatsAppLog({
         id: `wa-${Date.now()}`,
         studentId: student.id,
@@ -67,18 +73,22 @@ router.post(
         messageType: "Payment Confirmation",
         content,
         timestamp: new Date().toISOString(),
-        templateParams: [student.parentName, student.name, `₹${payment.amount}`, payment.receiptNo],
+        templateParams: [
+          student.parentName,
+          student.name,
+          `₹${Number(cleanPayment.amount || 0).toLocaleString("en-IN")}`,
+          cleanPayment.receiptNo,
+        ],
       });
       await incrementWhatsAppUsage(1);
     }
 
-    const cleanPayment = stripMongoIds([payment])[0];
-    const cleanStudent = student ? stripMongoIds([student])[0] : null;
     broadcastPaymentEvent({
       type: "payment_updated",
       studentId: payment.studentId,
       payment: cleanPayment,
       student: cleanStudent,
+      log,
     });
 
     return res.json({

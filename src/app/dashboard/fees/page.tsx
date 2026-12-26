@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   Check,
@@ -13,19 +14,15 @@ import {
   MessageSquare,
   QrCode,
   Search,
-  Smartphone,
+  Upload,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { QrCodeSvg } from "@/components/ui/QrCodeSvg";
 import { ReceiptModal } from "@/components/ui/ReceiptModal";
 import { EmptyState, StatCard } from "@/components/ui/StatCard";
 import { StatusBadge, getPaymentTone } from "@/components/ui/StatusBadge";
 import { useApp } from "@/context/AppContext";
 import { formatIndianDate, formatINR, getActiveBillingMonth } from "@/lib/format";
 import {
-  UPI_APP_OPTIONS,
-  UpiAppOption,
-  buildUpiLinks,
   isValidUpiIdentifier,
   normalizeUpiInput,
 } from "@/lib/upi";
@@ -87,7 +84,6 @@ export default function FeesPage() {
   const [qrStudentId, setQrStudentId] = useState("");
   const [qrPaymentId, setQrPaymentId] = useState<string | null>(null);
   const [qrAmount, setQrAmount] = useState<number>(2500);
-  const [qrApp, setQrApp] = useState<UpiAppOption>(UPI_APP_OPTIONS[0]);
   const [qrPayeeMode, setQrPayeeMode] = useState<"upiId" | "upiNumber" | "manual">("upiId");
   const [qrManualPayee, setQrManualPayee] = useState("");
   const [qrCopied, setQrCopied] = useState(false);
@@ -97,7 +93,6 @@ export default function FeesPage() {
     setQrStudentId(stu?.id ?? "");
     setQrPaymentId(payment?.id ?? null);
     setQrAmount(payment?.amount ?? stu?.monthlyFee ?? 2500);
-    setQrApp(UPI_APP_OPTIONS[0]);
     setQrPayeeMode("upiId");
     setQrManualPayee("");
     setQrCopied(false);
@@ -120,16 +115,6 @@ export default function FeesPage() {
     }
     return settings.upiId;
   })();
-
-  const qrUpiLinks = buildUpiLinks({
-    payeeUpiId: qrResolvedPayee,
-    payeeName: settings.instituteName,
-    amount: Math.max(1, Number(qrAmount) || 1),
-    note: qrStudent
-      ? `${qrStudent.name} - ${activeQrPayment?.billingMonth ?? "Tuition Fee"}`
-      : "Tuition Fee",
-    transactionRef: activeQrPayment?.receiptNo ?? `QR-${qrStudent?.id ?? "FEE"}`,
-  });
 
   const qrPortalUrl =
     typeof window !== "undefined" && qrStudent
@@ -602,36 +587,42 @@ export default function FeesPage() {
               </div>
 
               <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-center">
-                <div className="mb-2 flex items-center gap-2">
-                  {UPI_APP_OPTIONS.slice(0, 2).map((app) => (
-                    <button
-                      key={app.id}
-                      type="button"
-                      onClick={() => setQrApp(app)}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
-                        qrApp.id === app.id
-                          ? app.badgeClass
-                          : "border-slate-200 bg-white text-slate-600"
-                      }`}
+                {settings.phonepeQrUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={settings.phonepeQrUrl}
+                      alt="Uploaded PhonePe QR code"
+                      className="h-52 w-52 rounded-xl border border-slate-200 bg-white object-contain p-1 shadow-soft"
+                    />
+                    <p className="mt-2.5 text-sm font-bold text-navy-900 tabular-nums">
+                      {formatINR(Math.max(1, Number(qrAmount) || 1))} • {qrStudent?.name ?? "Student"}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Showing your uploaded PhonePe QR code ({qrResolvedPayee}).
+                    </p>
+                  </>
+                ) : (
+                  <div className="py-4 space-y-2.5">
+                    <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
+                      <Upload className="h-5 w-5" />
+                    </div>
+                    <p className="text-sm font-bold text-navy-900">
+                      No PhonePe QR Uploaded Yet
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Upload or drag &amp; drop your PhonePe QR image in Settings so it appears here automatically.
+                    </p>
+                    <Link
+                      href="/dashboard/settings#upi"
+                      onClick={() => setQrModalOpen(false)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700"
                     >
-                      <Smartphone className="h-3 w-3" />
-                      {app.name}
-                    </button>
-                  ))}
-                </div>
-
-                <QrCodeSvg
-                  value={qrUpiLinks.universal}
-                  size={204}
-                  label={`Realtime UPI QR for ${formatINR(Math.max(1, Number(qrAmount) || 1))}`}
-                />
-
-                <p className="mt-2.5 text-sm font-bold text-navy-900 tabular-nums">
-                  {formatINR(Math.max(1, Number(qrAmount) || 1))} • {qrStudent?.name ?? "Student"}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Scan with PhonePe, Google Pay, or any UPI app — updates dynamically in real time.
-                </p>
+                      <Upload className="h-3.5 w-3.5" />
+                      Upload PhonePe QR in Settings
+                    </Link>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">

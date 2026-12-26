@@ -1,33 +1,129 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Save } from "lucide-react";
+import { Save, Smartphone } from "lucide-react";
+import { PhonePeQrUploadBox } from "@/components/ui/PhonePeQrUploadBox";
 import { useApp } from "@/context/AppContext";
+import { compressImageFile } from "@/lib/imageUpload";
+import { isValidUpiIdentifier, isValidUpiNumber, normalizeUpiInput } from "@/lib/upi";
 import { AdminPlatformSettings } from "@/types";
 
 export default function AdminPlatformSettingsPage() {
   const { adminSettings, updateAdminSettings, showToast } = useApp();
+  const [qrUploading, setQrUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const { register, handleSubmit, reset } = useForm<AdminPlatformSettings>({
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors, isDirty },
+  } = useForm<AdminPlatformSettings>({
     defaultValues: adminSettings,
   });
+
+  const watchedPlatformName = watch("platformName") ?? adminSettings.platformName;
+  const watchedUpiId = watch("platformUpiId") ?? "";
+  const watchedQrUrl = watch("platformPhonepeQrUrl") ?? "";
 
   useEffect(() => {
     reset(adminSettings);
   }, [adminSettings, reset]);
 
-  const onSubmit = (data: AdminPlatformSettings) => {
-    updateAdminSettings({
-      ...data,
-      razorpayMandateFeePercent: Number(data.razorpayMandateFeePercent),
-      whatsappPerMessageCost: Number(data.whatsappPerMessageCost),
-    });
-    showToast({
-      title: "Platform settings updated",
-      description: "Configuration saved to local demo state.",
-      variant: "success",
-    });
+  const handlePlatformQrFile = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      showToast({
+        title: "Invalid file",
+        description: "Please select or drop a PNG, JPG, or WEBP PhonePe QR image.",
+        variant: "error",
+      });
+      return;
+    }
+    setQrUploading(true);
+    try {
+      const compressed = await compressImageFile(file, {
+        maxDim: 640,
+        mimeType: "image/png",
+      });
+      if (compressed.length > 900_000) {
+        showToast({
+          title: "Image too large",
+          description: "Please upload a smaller cropped screenshot of your PhonePe QR code.",
+          variant: "error",
+        });
+        return;
+      }
+
+      if (!isDirty) {
+        setValue("platformPhonepeQrUrl", compressed);
+        const ok = await updateAdminSettings({ platformPhonepeQrUrl: compressed });
+        if (ok) {
+          showToast({
+            title: "Owner PhonePe QR uploaded & active!",
+            description: "Users in Subscription & Billing can now pay using this QR.",
+            variant: "success",
+          });
+        }
+      } else {
+        setValue("platformPhonepeQrUrl", compressed, { shouldDirty: true });
+        showToast({
+          title: "PhonePe QR loaded",
+          description: "Click 'Save Platform Settings' to persist your changes.",
+          variant: "info",
+        });
+      }
+    } catch (err) {
+      showToast({
+        title: "Could not load QR image",
+        description: err instanceof Error ? err.message : "Try another image file.",
+        variant: "error",
+      });
+    } finally {
+      setQrUploading(false);
+    }
+  };
+
+  const handleRemovePlatformQr = async () => {
+    if (!isDirty) {
+      setValue("platformPhonepeQrUrl", "");
+      const ok = await updateAdminSettings({ platformPhonepeQrUrl: "" });
+      if (ok) {
+        showToast({ title: "Owner PhonePe QR removed", variant: "info" });
+      }
+    } else {
+      setValue("platformPhonepeQrUrl", "", { shouldDirty: true });
+    }
+  };
+
+  const onSubmit = async (data: AdminPlatformSettings) => {
+    setSaving(true);
+    try {
+      const cleanedUpiId = data.platformUpiId?.trim()
+        ? normalizeUpiInput(data.platformUpiId)
+        : "";
+      const cleanedUpiNumber = data.platformUpiNumber?.trim()
+        ? normalizeUpiInput(data.platformUpiNumber)
+        : "";
+      const ok = await updateAdminSettings({
+        ...data,
+        platformUpiId: cleanedUpiId,
+        platformUpiNumber: cleanedUpiNumber,
+        razorpayMandateFeePercent: Number(data.razorpayMandateFeePercent),
+        whatsappPerMessageCost: Number(data.whatsappPerMessageCost),
+      });
+      if (ok) {
+        showToast({
+          title: "Platform settings saved",
+          description: "Your PhonePe QR and platform billing settings are saved to MongoDB.",
+          variant: "success",
+        });
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -35,7 +131,7 @@ export default function AdminPlatformSettingsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-navy-900">Platform Settings</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Global SaaS branding, support contact details, and gateway fee configurations.
+          Global SaaS branding, owner PhonePe QR for Subscription &amp; Billing, and gateway fee configurations.
         </p>
       </div>
 
@@ -92,6 +188,78 @@ export default function AdminPlatformSettingsPage() {
           </div>
         </div>
 
+        {/* Owner SaaS Subscription PhonePe QR & UPI Setup */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-navy-900">
+                SaaS Subscription Collection (Your PhonePe QR &amp; UPI)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Shown to users when they upgrade or pay in Dashboard → Subscription &amp; Billing.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-800">
+              <Smartphone className="h-3.5 w-3.5" />
+              App Owner Checkout
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Your PhonePe / UPI ID
+              </label>
+              <input
+                {...register("platformUpiId", {
+                  validate: (value) =>
+                    !value?.trim() ||
+                    isValidUpiIdentifier(value) ||
+                    "Enter a valid UPI ID (e.g. name@ybl) or 8-12 digit UPI number",
+                })}
+                placeholder="e.g. chetan@ybl"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-teal-500"
+              />
+              {errors.platformUpiId && (
+                <p className="mt-1 text-xs text-rose-600">{errors.platformUpiId.message}</p>
+              )}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Your PhonePe Mobile / UPI Number
+              </label>
+              <input
+                {...register("platformUpiNumber", {
+                  validate: (value) =>
+                    !value?.trim() ||
+                    isValidUpiNumber(value) ||
+                    "Enter a valid 8-12 digit UPI mobile number",
+                })}
+                placeholder="e.g. 9820145678"
+                inputMode="numeric"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-teal-500"
+              />
+              {errors.platformUpiNumber && (
+                <p className="mt-1 text-xs text-rose-600">{errors.platformUpiNumber.message}</p>
+              )}
+            </div>
+          </div>
+
+          <input type="hidden" {...register("platformPhonepeQrUrl")} />
+
+          <PhonePeQrUploadBox
+            qrUrl={watchedQrUrl}
+            title="Upload Your PhonePe QR Code"
+            description="Select, drag & drop, or paste your PhonePe QR image. Users must scan & pay this QR before accessing paid SaaS plans."
+            accountLabel={watchedPlatformName || "ShikshaPay SaaS"}
+            upiLabel={watchedUpiId || undefined}
+            uploading={qrUploading}
+            badgeText="Active for Subscriptions"
+            onFileSelected={handlePlatformQrFile}
+            onRemove={handleRemovePlatformQr}
+          />
+        </div>
+
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft space-y-4">
           <h2 className="text-base font-bold text-navy-900">Operational Toggles</h2>
           <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4">
@@ -125,10 +293,11 @@ export default function AdminPlatformSettingsPage() {
         <div className="flex justify-end">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-700"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 disabled:opacity-70"
           >
             <Save className="h-4 w-4" />
-            Save Platform Settings
+            {saving ? "Saving..." : "Save Platform Settings"}
           </button>
         </div>
       </form>

@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Printer } from "lucide-react";
+import { CheckCircle2, ExternalLink, MessageSquare, Printer } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatIndianDate, formatINR } from "@/lib/format";
+import { buildPaymentReceiptWhatsAppText, buildWhatsAppDeepLink } from "@/lib/whatsapp";
 import { PaymentRecord, Student, TeacherSettings } from "@/types";
 
 interface ReceiptModalProps {
@@ -24,6 +25,19 @@ export function ReceiptModal({
   settings,
 }: ReceiptModalProps) {
   if (!payment || !student) return null;
+
+  const whatsappText = buildPaymentReceiptWhatsAppText({
+    instituteName: settings.instituteName,
+    parentName: student.parentName,
+    studentName: student.name,
+    receiptNo: payment.receiptNo,
+    billingMonth: payment.billingMonth,
+    amountFormatted: formatINR(payment.amount),
+    paymentDateFormatted: formatIndianDate(payment.paymentDate),
+    method: payment.method,
+    transactionRef: payment.transactionRef,
+  });
+  const whatsappUrl = buildWhatsAppDeepLink(student.parentPhone, whatsappText);
 
   return (
     <Modal open={open} onClose={onClose} title="Tuition Fee Receipt" size="md">
@@ -100,7 +114,7 @@ export function ReceiptModal({
         </p>
       </div>
 
-      <div className="mt-5 flex items-center justify-end gap-3 no-print">
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-3 no-print">
         <button
           type="button"
           onClick={onClose}
@@ -108,6 +122,16 @@ export function ReceiptModal({
         >
           Close
         </button>
+        <a
+          href={whatsappUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
+        >
+          <MessageSquare className="h-4 w-4" />
+          Send on WhatsApp
+          <ExternalLink className="h-3.5 w-3.5" />
+        </a>
         <button
           type="button"
           onClick={() => window.print()}

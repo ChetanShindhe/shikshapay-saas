@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   Building2,
+  Camera,
   CheckCircle2,
   IndianRupee,
   MessageSquare,
@@ -11,54 +12,17 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
-  ShieldCheck,
   Smartphone,
   Trash2,
-  Upload,
   Users,
 } from "lucide-react";
 import { NewYearRolloverModal } from "@/components/dashboard/NewYearRolloverModal";
-import { QrCodeSvg } from "@/components/ui/QrCodeSvg";
+import { PhonePeQrUploadBox } from "@/components/ui/PhonePeQrUploadBox";
 import { useApp } from "@/context/AppContext";
 import { getInitials } from "@/lib/format";
-import { buildUpiLinks, isValidUpiIdentifier, isValidUpiNumber, normalizeUpiInput } from "@/lib/upi";
+import { compressImageFile } from "@/lib/imageUpload";
+import { isValidUpiIdentifier, isValidUpiNumber, normalizeUpiInput } from "@/lib/upi";
 import { TeacherSettings } from "@/types";
-
-function compressQrImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read image file."));
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!dataUrl) {
-        reject(new Error("Empty image file."));
-        return;
-      }
-      const img = new Image();
-      img.onerror = () => reject(new Error("Invalid image format."));
-      img.onload = () => {
-        const maxDim = 640;
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve(dataUrl);
-          return;
-        }
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/png"));
-      };
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 const SECTION_LINKS = [
   { id: "profile", label: "Teacher Profile", icon: Users },
@@ -69,6 +33,8 @@ const SECTION_LINKS = [
 
 export default function SettingsPage() {
   const { settings, updateSettings, showToast } = useApp();
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [qrUploading, setQrUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rolloverOpen, setRolloverOpen] = useState(false);
@@ -88,6 +54,7 @@ export default function SettingsPage() {
   });
 
   const watchedTeacherName = watch("teacherName") ?? settings.teacherName;
+  const watchedTeacherPhotoUrl = watch("teacherPhotoUrl") ?? "";
   const watchedInstitute = watch("instituteName") ?? settings.instituteName;
   const watchedCity = watch("instituteCity") ?? settings.instituteCity;
   const watchedUpiId = watch("upiId") ?? settings.upiId;
@@ -100,57 +67,138 @@ export default function SettingsPage() {
     reset(settings);
   }, [settings, reset]);
 
-  const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  const uploadSettingsImage = async ({
+    file,
+    field,
+    label,
+    maxDim,
+    mimeType,
+    quality,
+    maxBytes,
+    setBusy,
+    savedDescription,
+  }: {
+    file: File;
+    field: "teacherPhotoUrl" | "phonepeQrUrl";
+    label: string;
+    maxDim: number;
+    mimeType: "image/png" | "image/jpeg";
+    quality?: number;
+    maxBytes: number;
+    setBusy: (busy: boolean) => void;
+    savedDescription: string;
+  }) => {
     if (!file.type.startsWith("image/")) {
       showToast({
         title: "Invalid file",
-        description: "Please select a PNG, JPG, or WEBP image of your PhonePe QR code.",
+        description: `Please select or drop a PNG, JPG, or WEBP ${label} image.`,
         variant: "error",
       });
       return;
     }
-    setQrUploading(true);
+    setBusy(true);
     try {
-      const compressed = await compressQrImage(file);
-      if (compressed.length > 900_000) {
+      const compressed = await compressImageFile(file, { maxDim, mimeType, quality });
+      if (compressed.length > maxBytes) {
         showToast({
           title: "Image too large",
-          description: "Please upload a smaller cropped screenshot of your PhonePe QR code.",
+          description: `Please upload a smaller ${label} image.`,
           variant: "error",
         });
         return;
       }
-      setValue("phonepeQrUrl", compressed, { shouldDirty: true });
-      showToast({
-        title: "PhonePe QR loaded",
-        description: "Click 'Save All Settings' to store it in MongoDB.",
-        variant: "info",
-      });
+
+      if (!isDirty) {
+        setValue(field, compressed);
+        const ok = await updateSettings({ [field]: compressed });
+        if (ok) {
+          showToast({
+            title: `${label} uploaded & saved!`,
+            description: savedDescription,
+            variant: "success",
+          });
+        }
+      } else {
+        setValue(field, compressed, { shouldDirty: true });
+        showToast({
+          title: `${label} loaded`,
+          description: "Click 'Save All Settings' to save your changes.",
+          variant: "info",
+        });
+      }
     } catch (err) {
       showToast({
-        title: "Could not load QR image",
+        title: `Could not load ${label}`,
         description: err instanceof Error ? err.message : "Try another image file.",
         variant: "error",
       });
     } finally {
-      setQrUploading(false);
+      setBusy(false);
     }
   };
+
+  const removeSettingsImage = async (field: "teacherPhotoUrl" | "phonepeQrUrl", label: string) => {
+    if (!isDirty) {
+      setValue(field, "");
+      const ok = await updateSettings({ [field]: "" });
+      if (ok) {
+        showToast({
+          title: `${label} removed`,
+          description: `Removed ${label.toLowerCase()} from settings.`,
+          variant: "info",
+        });
+      }
+    } else {
+      setValue(field, "", { shouldDirty: true });
+    }
+  };
+
+  const processTeacherPhoto = (file: File) =>
+    uploadSettingsImage({
+      file,
+      field: "teacherPhotoUrl",
+      label: "Professor photo",
+      maxDim: 320,
+      mimeType: "image/jpeg",
+      quality: 0.85,
+      maxBytes: 450_000,
+      setBusy: setPhotoUploading,
+      savedDescription: "Your profile photo is saved and visible across your workspace.",
+    });
+
+  const processQrFile = (file: File) =>
+    uploadSettingsImage({
+      file,
+      field: "phonepeQrUrl",
+      label: "PhonePe QR",
+      maxDim: 640,
+      mimeType: "image/png",
+      maxBytes: 900_000,
+      setBusy: setQrUploading,
+      savedDescription: "Your PhonePe QR code is saved and active for parents.",
+    });
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await processTeacherPhoto(file);
+  };
+
+  const handlePhotoDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingPhoto(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    await processTeacherPhoto(file);
+  };
+
+  const handleRemoveQr = () => removeSettingsImage("phonepeQrUrl", "PhonePe QR");
 
   const resolvedPreviewUpi = isValidUpiIdentifier(watchedUpiId)
     ? normalizeUpiInput(watchedUpiId)
     : settings.upiId;
-
-  const previewUpiUri = buildUpiLinks({
-    payeeUpiId: resolvedPreviewUpi,
-    payeeName: watchedInstitute || "ShikshaPay Tuition",
-    amount: 2500,
-    note: "Monthly Tuition Fee",
-    transactionRef: "PREVIEW-QR",
-  }).universal;
 
   const onSubmit = async (data: TeacherSettings) => {
     setSaving(true);
@@ -229,9 +277,18 @@ export default function SettingsPage() {
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft">
             <div className="bg-navy-900 px-5 py-5 text-white">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-base font-bold text-white shadow-sm">
-                  {getInitials(watchedTeacherName || "SP")}
-                </div>
+                {watchedTeacherPhotoUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={watchedTeacherPhotoUrl}
+                    alt={watchedTeacherName || "Professor profile"}
+                    className="h-12 w-12 shrink-0 rounded-2xl border border-white/20 object-cover shadow-sm"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-base font-bold text-white shadow-sm">
+                    {getInitials(watchedTeacherName || "SP")}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <p className="truncate text-base font-bold">{watchedTeacherName || "Teacher"}</p>
                   <p className="truncate text-xs text-slate-300">{watchedInstitute || "Institute"}</p>
@@ -321,6 +378,84 @@ export default function SettingsPage() {
                 <p className="text-xs text-slate-500">
                   Shown in the workspace header and parent communication templates.
                 </p>
+              </div>
+            </div>
+
+            <input type="hidden" {...register("teacherPhotoUrl")} />
+
+            {/* Professor Profile Photo Uploader */}
+            <div
+              onDragEnter={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDraggingPhoto(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDraggingPhoto(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDraggingPhoto(false);
+              }}
+              onDrop={handlePhotoDrop}
+              className={`mt-5 flex flex-col items-center gap-4 rounded-2xl border border-dashed p-4 transition-colors sm:flex-row sm:justify-between ${
+                isDraggingPhoto
+                  ? "border-teal-500 bg-teal-50"
+                  : "border-slate-200 bg-slate-50/70"
+              }`}
+            >
+              <div className="flex items-center gap-4">
+                {watchedTeacherPhotoUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={watchedTeacherPhotoUrl}
+                    alt={watchedTeacherName || "Professor"}
+                    className="h-16 w-16 shrink-0 rounded-2xl border border-slate-200 bg-white object-cover shadow-soft"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-lg font-bold text-white shadow-soft">
+                    {getInitials(watchedTeacherName || "SP")}
+                  </div>
+                )}
+                <div>
+                  <p className="text-sm font-bold text-navy-900">Professor Profile Photo</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {isDraggingPhoto
+                      ? "Drop your photo here"
+                      : "Upload or drag & drop a photo (PNG, JPG, WEBP) to display in dashboard & Parent Portal."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50">
+                  <Camera className="h-3.5 w-3.5" />
+                  {photoUploading
+                    ? "Uploading..."
+                    : watchedTeacherPhotoUrl
+                      ? "Change Photo"
+                      : "Upload Photo"}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handlePhotoUpload}
+                    disabled={photoUploading}
+                    className="sr-only"
+                  />
+                </label>
+                {watchedTeacherPhotoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => removeSettingsImage("teacherPhotoUrl", "Professor photo")}
+                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Remove
+                  </button>
+                )}
               </div>
             </div>
 
@@ -499,7 +634,7 @@ export default function SettingsPage() {
                     UPI Collection, Billing &amp; PhonePe QR
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Configure where parents pay via PhonePe, Google Pay, and live dynamic QR codes.
+                    Configure your UPI ID, billing defaults, and uploaded PhonePe QR code.
                   </p>
                 </div>
               </div>
@@ -594,95 +729,18 @@ export default function SettingsPage() {
 
             <input type="hidden" {...register("phonepeQrUrl")} />
 
-            {/* PhonePe QR Studio: Upload Dropzone + Live Dynamic QR Card */}
-            <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              <div className="flex flex-col justify-between rounded-2xl border border-dashed border-purple-200 bg-purple-50/30 p-5">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <QrCode className="h-4 w-4 text-purple-700" />
-                    <p className="text-xs font-bold text-navy-900">
-                      PhonePe Business QR Sticker (Optional)
-                    </p>
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                    Upload your printed PhonePe / GPay QR image so parents can choose it in the Parent Portal.
-                  </p>
-                </div>
-
-                {watchedQrUrl ? (
-                  <div className="mt-4 flex flex-col items-center gap-3">
-                    <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-soft">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={watchedQrUrl}
-                        alt="Uploaded PhonePe QR preview"
-                        className="h-36 w-36 rounded-lg object-contain"
-                      />
-                    </div>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs font-semibold text-purple-800 hover:bg-purple-50">
-                        <Upload className="h-3.5 w-3.5" />
-                        {qrUploading ? "Processing..." : "Replace"}
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          onChange={handleQrUpload}
-                          disabled={qrUploading}
-                          className="sr-only"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setValue("phonepeQrUrl", "", { shouldDirty: true })}
-                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <label className="mt-4 flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border border-purple-200/80 bg-white p-5 text-center transition-colors hover:border-purple-400 hover:bg-purple-50/40">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-                      <Upload className="h-5 w-5" />
-                    </div>
-                    <p className="mt-2.5 text-xs font-semibold text-navy-900">
-                      {qrUploading ? "Optimizing QR image..." : "Click to upload PhonePe QR image"}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">PNG, JPG, or WEBP</p>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={handleQrUpload}
-                      disabled={qrUploading}
-                      className="sr-only"
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div className="flex flex-col items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/80 p-5 text-center">
-                <div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                    <ShieldCheck className="h-3 w-3" />
-                    Live Dynamic Preview
-                  </span>
-                  <p className="mt-1.5 text-xs font-bold text-navy-900">
-                    {watchedInstitute || "ShikshaPay Tuition"}
-                  </p>
-                  <p className="truncate font-mono text-[11px] text-slate-500">
-                    {resolvedPreviewUpi}
-                  </p>
-                </div>
-
-                <div className="my-3">
-                  <QrCodeSvg value={previewUpiUri} size={144} label="Dynamic PhonePe UPI QR Preview" />
-                </div>
-
-                <p className="text-[11px] text-slate-500">
-                  Sample ₹2,500 QR • Auto-fills exact fee amount in PhonePe &amp; Google Pay
-                </p>
-              </div>
+            <div className="mt-6">
+              <PhonePeQrUploadBox
+                qrUrl={watchedQrUrl}
+                title="PhonePe Business QR Code Upload"
+                description="Select, drag & drop, or paste (Ctrl+V) your PhonePe / GPay QR image. Once uploaded, it is automatically selected for all parent payments."
+                accountLabel={watchedInstitute || "ShikshaPay Tuition"}
+                upiLabel={resolvedPreviewUpi}
+                uploading={qrUploading}
+                badgeText="Auto-Selected for Parents"
+                onFileSelected={processQrFile}
+                onRemove={handleRemoveQr}
+              />
             </div>
           </section>
 

@@ -13,7 +13,10 @@ import { getDefaultBillingMonth, getTodayISO } from "../utils/format.js";
 import { attachPaymentSseStream, broadcastPaymentEvent } from "../utils/realtimeHub.js";
 import { ensureDatabaseSeeded } from "../utils/seed.js";
 import { getConfigData, incrementWhatsAppUsage } from "../utils/storeHelpers.js";
-import { createAndSendWhatsAppLog } from "../utils/whatsappSender.js";
+import {
+  buildPaymentReceiptMessage,
+  createAndSendWhatsAppLog,
+} from "../utils/whatsappSender.js";
 
 const router = Router();
 
@@ -71,6 +74,8 @@ router.get(
       payments: stripMongoIds(paymentDocs),
       switcherStudents: allStudents,
       settings: {
+        teacherName: settings.teacherName,
+        teacherPhotoUrl: settings.teacherPhotoUrl ?? "",
         instituteName: settings.instituteName,
         instituteCity: settings.instituteCity,
         instituteAddress: settings.instituteAddress,
@@ -263,21 +268,27 @@ router.post(
     await student.save();
 
     let log = null;
-    const payerLabel = payerUpi ? ` from ${payerUpi}` : "";
     if (settings.autoSendPaymentReceipts) {
+      const content = buildPaymentReceiptMessage({
+        student,
+        payment: savedPayment,
+        settings,
+        payerUpi,
+      });
       log = await createAndSendWhatsAppLog({
         id: `wa-${Date.now()}`,
         studentId: student.id,
         parentName: student.parentName,
         parentPhone: student.parentPhone,
         messageType: "Payment Confirmation",
-        content: `Thank you ${student.parentName} ji! Tuition fee of ₹${savedPayment.amount.toLocaleString(
-          "en-IN"
-        )} for ${student.name} (${savedPayment.billingMonth}) received via ${method}${payerLabel} (${formattedRef}). Receipt #${
-          savedPayment.receiptNo
-        } is ready.`,
+        content,
         timestamp: new Date().toISOString(),
-        templateParams: [student.parentName, student.name, `₹${savedPayment.amount}`, savedPayment.receiptNo],
+        templateParams: [
+          student.parentName,
+          student.name,
+          `₹${Number(savedPayment.amount || 0).toLocaleString("en-IN")}`,
+          savedPayment.receiptNo,
+        ],
       });
       await incrementWhatsAppUsage(1);
     }
@@ -288,6 +299,7 @@ router.post(
       studentId: student.id,
       payment: savedPayment,
       student: cleanStudent,
+      log,
     });
 
     return res.json({
