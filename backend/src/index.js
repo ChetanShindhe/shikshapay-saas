@@ -75,6 +75,7 @@ app.post("/api/friday", async (req, res) => {
     );
 
     const data = await response.json();
+        console.log("GEMINI REPLY:", JSON.stringify(data));
     const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Samajh nahi aaya, dobara bolo.";
     res.json({ reply });
   } catch (err) {
