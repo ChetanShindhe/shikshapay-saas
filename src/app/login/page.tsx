@@ -407,6 +407,17 @@ export default function LoginPage() {
                 onUnlock={() => setRegInputsEditable(true)}
               />
 
+              <label className="flex items-start gap-2 text-xs text-slate-600">
+                <input type="checkbox" required className="mt-0.5" />
+                <span>
+                  Main{" "}
+                  <Link href="/privacy" target="_blank" className="font-semibold text-teal-700 underline">
+                    Privacy Policy
+                  </Link>{" "}
+                  se sehmat hoon
+                </span>
+              </label>
+
               <button
                 type="submit"
                 disabled={submitting}
@@ -447,6 +458,11 @@ export default function LoginPage() {
             className="font-semibold text-purple-700 hover:underline"
           >
             App Creator Login →
+          </Link>
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-500">
+          <Link href="/privacy" className="font-semibold text-teal-700 hover:underline">
+            Privacy Policy
           </Link>
         </p>
       </div>
