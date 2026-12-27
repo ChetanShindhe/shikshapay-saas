@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { ToastContainer } from "@/components/ui/ToastContainer";
+import Friday from "@/components/Friday";
 
 export const metadata: Metadata = {
   title: "ShikshaPay - Smart Tuition Attendance & UPI AutoPay SaaS",
@@ -20,6 +21,7 @@ export default function RootLayout({
         <AppProvider>
           {children}
           <ToastContainer />
+          <Friday />
         </AppProvider>
       </body>
     </html>
