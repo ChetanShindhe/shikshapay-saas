@@ -1,0 +1,25 @@
+export default function PrivacyPage() {
+  return (
+    <main style={{ maxWidth: 800, margin: "0 auto", padding: 24, lineHeight: 1.7 }}>
+      <h1>Privacy Policy - ShikshaPay</h1>
+
+      <h2>1. Hum kya data lete hain</h2>
+      <p>School ka naam, admin ka naam aur mobile number, student ka naam, class, roll number, parent ka mobile number, aur fees payment ka record.</p>
+
+      <h2>2. Kyun lete hain</h2>
+      <p>Sirf fees ka hisaab rakhne, receipt banane, aur school ko report dikhane ke liye.</p>
+
+      <h2>3. Data kisko dete hain</h2>
+      <p>Kisi ko nahi. Ek school ka data dusre school ko nahi dikhta. Hum data bechte nahi hain aur ads ke liye use nahi karte.</p>
+
+      <h2>4. Data surakshit kaise hai</h2>
+      <p>Password encrypted rakha jata hai. Sirf school ka admin apne school ka data dekh sakta hai.</p>
+
+      <h2>5. Data delete karwana ho toh</h2>
+      <p>School humse sampark karke apna pura data delete karwa sakta hai.</p>
+
+      <h2>6. Sampark</h2>
+      <p>Email: chetanshindhe524@gmail.com</p>
+    </main>
+  );
+}
