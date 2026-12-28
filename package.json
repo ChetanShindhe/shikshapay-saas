@@ -1,36 +1,42 @@
-"use client";
-import * as XLSX from "xlsx";
-
-export default function AttendanceExcel({ attendance }: any) {
-  const exportExcel = () => {
-    const data = (attendance || []).map((a: any) => ({
-      Date: a.date,
-      "Student Name": a.studentName || a.name,
-      "Roll No": a.rollNo,
-      Status: a.status,
-    }));
-
-    const sheet = XLSX.utils.json_to_sheet(data);
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, "Attendance");
-    XLSX.writeFile(book, "attendance.xlsx");
-  };
-
-  const importExcel = async (e: any) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const buffer = await file.arrayBuffer();
-    const book = XLSX.read(buffer);
-    const sheet = book.Sheets[book.SheetNames[0]];
-    const data = XLSX.utils.sheet_to_json(sheet);
-    console.log("Imported:", data);
-    alert("Excel import ho gaya, " + data.length + " rows mili");
-  };
-
-  return (
-    <div style={{ display: "flex", gap: 10 }}>
-      <button onClick={exportExcel}>Excel Download</button>
-      <input type="file" accept=".xlsx,.xls" onChange={importExcel} />
-    </div>
-  );
+{
+  "name": "shikshapay-saas",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "backend:install": "npm --prefix backend install",
+    "backend:dev": "npm --prefix backend run dev",
+    "backend:start": "npm --prefix backend start",
+    "backend:seed": "npm --prefix backend run seed"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@types/qrcode": "^1.5.6",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.3.1",
+    "lucide-react": "^0.454.0",
+    "mongoose": "^9.13.6",
+    "next": "14.2.15",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.53.0",
+    "recharts": "^2.13.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.16.11",
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.6",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5.6.3"
+  }
 }
