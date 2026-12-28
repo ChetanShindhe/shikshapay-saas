@@ -3,23 +3,6 @@ import Link from "next/link";
 export default function PrivacyPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: 24, lineHeight: 1.7 }}>
-      <Link
-        href="/login"
-        style={{
-          display: "inline-block",
-          marginBottom: 20,
-          padding: "8px 16px",
-          border: "1px solid #0f766e",
-          borderRadius: 10,
-          color: "#0f766e",
-          fontWeight: 600,
-          fontSize: 14,
-          textDecoration: "none",
-        }}
-      >
-        ← Back to Login
-      </Link>
-
       <h1>Privacy Policy - ShikshaPay</h1>
 
       <h2>1. Hum kya data lete hain</h2>
