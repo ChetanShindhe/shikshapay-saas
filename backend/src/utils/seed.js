@@ -38,11 +38,18 @@ async function ensureAdminUserExists() {
 
   const existingAdmin = await UserModel.findOne({ role: "admin" }).lean();
   if (existingAdmin) {
-    if (!existingAdmin.username) {
-      await UserModel.updateOne(
-        { id: existingAdmin.id },
-        { $set: { username: creatorUsername } }
-      );
+    const updates = {};
+    if (existingAdmin.username !== creatorUsername) {
+      updates.username = creatorUsername;
+    }
+    if (process.env.CREATOR_PASSWORD) {
+      const same = await bcrypt.compare(creatorPassword, existingAdmin.passwordHash);
+      if (!same) {
+        updates.passwordHash = await bcrypt.hash(creatorPassword, 10);
+      }
+    }
+    if (Object.keys(updates).length > 0) {
+      await UserModel.updateOne({ id: existingAdmin.id }, { $set: updates });
     }
     return;
   }

@@ -54,6 +54,36 @@ app.use("/api/mandates", mandateRoutes);
 app.use("/api/whatsapp", whatsappRoutes);
 app.use("/api/admin", adminRoutes);
 
+// ===== FRIDAY AI =====
+app.post("/api/friday", async (req, res) => {
+  try {
+    const { message } = req.body;
+    if (!message) return res.status(400).json({ reply: "Kuch bolo toh sahi." });
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: "Tum FRIDAY ho, ShikshaPay app ki AI dost. Hamesha Hinglish me, chhota aur dostana jawab do. Students ki padhai me madad karo." }]
+          },
+          contents: [{ parts: [{ text: message }] }]
+        })
+      }
+    );
+
+    const data = await response.json();
+        console.log("GEMINI REPLY:", JSON.stringify(data));
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Samajh nahi aaya, dobara bolo.";
+    res.json({ reply });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ reply: "FRIDAY abhi so rahi hai, thodi der baad try karo." });
+  }
+});
+
 app.use((_req, res) => {
   res.status(404).json({ error: "API route not found." });
 });
