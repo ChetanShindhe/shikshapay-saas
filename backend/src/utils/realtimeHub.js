@@ -1,7 +1,6 @@
 const clients = new Map();
 let nextClientId = 1;
 
-
 export function attachPaymentSseStream(req, res, studentId = null, ownerId = null) {
   const clientId = nextClientId++;
 
@@ -32,7 +31,6 @@ export function attachPaymentSseStream(req, res, studentId = null, ownerId = nul
   });
 }
 
-/** Broadcasts a payment update in real time to matching SSE subscribers. */
 export function broadcastPaymentEvent(payload) {
   const serialized = `event: payment\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const [clientId, client] of clients.entries()) {

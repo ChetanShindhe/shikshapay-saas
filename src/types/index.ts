@@ -57,7 +57,7 @@ export interface Student {
   parentPhone: string;
   batchId: string;
   monthlyFee: number;
-  billingDate: number; // 1-28
+  billingDate: number;
   autoPayStatus: AutoPayStatus;
   paymentStatus: PaymentStatus;
   mandateId?: string;
@@ -66,7 +66,7 @@ export interface Student {
 
 export interface AttendanceRecord {
   id: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   batchId: string;
   studentId: string;
   status: AttendanceStatus;
@@ -78,9 +78,9 @@ export interface PaymentRecord {
   id: string;
   receiptNo: string;
   studentId: string;
-  billingMonth: string; // e.g., "December 2026"
+  billingMonth: string;
   amount: number;
-  paymentDate: string; // YYYY-MM-DD or "-"
+  paymentDate: string;
   method: PaymentMethod;
   status: PaymentStatus;
   transactionRef?: string;
@@ -167,7 +167,6 @@ export interface TeacherSubscription {
   billingHistory: SubscriptionInvoice[];
 }
 
-// Super Admin Types
 export interface AdminTeacher {
   id: string;
   ownerId?: string;

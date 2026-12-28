@@ -166,7 +166,6 @@ export default function WhatsAppNotificationsPage() {
         </div>
       </div>
 
-      {/* 5 Summary Cards */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <StatCard title="Total Messages" value={whatsappLogs.length > 0 ? counts.total : "—"} icon={MessageSquare} tone="navy" />
         <StatCard title="Sent" value={whatsappLogs.length > 0 ? counts.sent : "—"} icon={Send} tone="amber" />
@@ -175,7 +174,6 @@ export default function WhatsAppNotificationsPage() {
         <StatCard title="Failed" value={whatsappLogs.length > 0 ? counts.failed : "—"} icon={XCircle} tone="rose" />
       </div>
 
-      {/* Template Preview + Simulator */}
       <div className="grid gap-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7">
           <div>
@@ -254,7 +252,6 @@ export default function WhatsAppNotificationsPage() {
         </div>
       </div>
 
-      {/* Filters & History Table */}
       <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-12">
         <div className="relative sm:col-span-6">
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />

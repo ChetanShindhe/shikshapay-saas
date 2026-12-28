@@ -219,7 +219,6 @@ export default function ReportsPage() {
         </button>
       </div>
 
-      {/* Tabs */}
       <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-soft">
         {TABS.map((t) => (
           <button
@@ -237,7 +236,6 @@ export default function ReportsPage() {
         ))}
       </div>
 
-      {/* Month, Date & Batch Filters */}
       <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="block text-xs font-semibold text-slate-500">Month</label>
@@ -293,7 +291,6 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Tab Content */}
       {(activeTab === "monthly-attendance" || activeTab === "student-attendance") && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

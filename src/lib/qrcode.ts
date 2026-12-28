@@ -1,8 +1,3 @@
-/**
- * Pure TypeScript ISO/IEC 18004 QR Code encoder (Byte mode, ECC Level M, Versions 1–12).
- * Zero external dependencies — encodes UTF-8 strings up to 287 bytes into a boolean matrix.
- */
-
 interface VersionSpec {
   version: number;
   maxBytes: number;
@@ -154,7 +149,7 @@ function interleaveCodewords(dataCodewords: Uint8Array, spec: VersionSpec): Uint
 }
 
 function computeFormatBitsM(mask: number): number {
-  const data = mask & 0b111; // ECC Level M = 00
+  const data = mask & 0b111;
   let rem = data << 10;
   for (let bit = 14; bit >= 10; bit--) {
     if ((rem >> bit) & 1) {
@@ -267,7 +262,6 @@ function evaluatePenalty(grid: boolean[][]): number {
   return penalty;
 }
 
-/** Generates a QR boolean matrix (`true` = dark module) for the input text, or `null` if over capacity. */
 export function generateQrMatrix(text: string): boolean[][] | null {
   const bytes = new TextEncoder().encode(text);
   const spec = VERSION_SPECS_M.find((v) => bytes.length <= v.maxBytes);
@@ -286,7 +280,6 @@ export function generateQrMatrix(text: string): boolean[][] | null {
     reserved[r][c] = true;
   };
 
-  // Finder patterns + 1-module white separators
   const placeFinder = (top: number, left: number) => {
     for (let dr = -1; dr <= 7; dr++) {
       for (let dc = -1; dc <= 7; dc++) {
@@ -307,14 +300,12 @@ export function generateQrMatrix(text: string): boolean[][] | null {
   placeFinder(0, size - 7);
   placeFinder(size - 7, 0);
 
-  // Timing patterns
   for (let i = 8; i <= size - 9; i++) {
     const dark = i % 2 === 0;
     setModule(6, i, dark);
     setModule(i, 6, dark);
   }
 
-  // Alignment patterns (skipping corners overlapping finder patterns)
   for (const cr of spec.alignCoords) {
     for (const cc of spec.alignCoords) {
       const overlapsFinder =
@@ -332,10 +323,8 @@ export function generateQrMatrix(text: string): boolean[][] | null {
     }
   }
 
-  // Dark module
   setModule(size - 8, 8, true);
 
-  // Reserve format info cells
   for (let i = 0; i <= 8; i++) {
     if (i !== 6) {
       reserved[8][i] = true;
@@ -347,7 +336,6 @@ export function generateQrMatrix(text: string): boolean[][] | null {
     if (i >= size - 7) reserved[i][8] = true;
   }
 
-  // Version info (Versions 7+)
   if (spec.version >= 7) {
     const verBits = computeVersionBits(spec.version);
     for (let i = 0; i < 18; i++) {
@@ -359,7 +347,6 @@ export function generateQrMatrix(text: string): boolean[][] | null {
     }
   }
 
-  // Zig-zag data bit placement
   let bitIdx = 0;
   let upward = true;
   for (let col = size - 1; col > 0; col -= 2) {
@@ -382,7 +369,6 @@ export function generateQrMatrix(text: string): boolean[][] | null {
     upward = !upward;
   }
 
-  // Evaluate all 8 masks and pick lowest penalty
   const writeFormat = (grid: boolean[][], mask: number) => {
     const fmt = computeFormatBitsM(mask);
     const tlCoords: [number, number][] = [

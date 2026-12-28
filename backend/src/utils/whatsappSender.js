@@ -8,7 +8,6 @@ const TEMPLATE_ENV_KEYS = {
   "AutoPay Mandate Link": "WHATSAPP_TEMPLATE_AUTOPAY",
 };
 
-
 export function buildPaymentReceiptMessage({ student, payment, settings, payerUpi }) {
   const amountText = `₹${Number(payment.amount || 0).toLocaleString("en-IN")}`;
   const paidDate = formatIndianDate(payment.paymentDate);
@@ -89,14 +88,12 @@ export function getWhatsAppConfig() {
   };
 }
 
-/** Normalizes Indian mobile numbers to E.164 digits without `+` (e.g. `919820411234`). */
 export function formatIndianWhatsAppNumber(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
   if (digits.length === 10) return `91${digits}`;
   if (digits.length === 12 && digits.startsWith("91")) return digits;
   return digits;
 }
-
 
 export async function sendWhatsAppMessage({ toPhone, body, messageType, templateParams = [] }) {
   const cfg = getWhatsAppConfig();

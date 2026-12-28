@@ -213,7 +213,6 @@ export function WeeklyTimetable({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft">
-      {/* Header + Mode Switcher + Toolbar */}
       <div className="flex flex-col gap-4 border-b border-slate-100 p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -299,7 +298,6 @@ export function WeeklyTimetable({
           </div>
         </div>
 
-        {/* Filters */}
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={gradeFilter}
@@ -341,7 +339,6 @@ export function WeeklyTimetable({
         </div>
       </div>
 
-      {/* Body: Manual Timetable View vs Auto Batch View */}
       {mode === "manual" ? (
         timetableEntries.length === 0 ? (
           <div className="p-8 text-center">

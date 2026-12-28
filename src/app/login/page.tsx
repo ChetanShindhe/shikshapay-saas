@@ -109,7 +109,6 @@ export default function LoginPage() {
         setNextPath(nextParam);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const onLoginSubmit = async (values: LoginValues) => {

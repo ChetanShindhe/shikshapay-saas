@@ -76,7 +76,6 @@ export function computeStudentAttendanceStats(
   return { total, attended, absent, percentage, firstClassDate, lastClassDate };
 }
 
-/** Projects cumulative stats from 1st class including a pending toggle on `targetDate`. */
 export function computeProjectedCumulativeStats(
   studentId: string,
   attendance: AttendanceRecord[],

@@ -116,7 +116,6 @@ export default function AutoPayMandatesPage() {
         </button>
       </div>
 
-      {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           title="Active Mandates"
@@ -148,7 +147,6 @@ export default function AutoPayMandatesPage() {
         />
       </div>
 
-      {/* Filters */}
       <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-12">
         <div className="relative sm:col-span-8">
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
@@ -174,7 +172,6 @@ export default function AutoPayMandatesPage() {
         </div>
       </div>
 
-      {/* Table */}
       {rows.length === 0 ? (
         <EmptyState
           icon={Repeat}
@@ -263,7 +260,6 @@ export default function AutoPayMandatesPage() {
         </div>
       )}
 
-      {/* Generate Mandate Link Modal */}
       <Modal
         open={genOpen}
         onClose={() => setGenOpen(false)}

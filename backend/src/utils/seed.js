@@ -25,7 +25,6 @@ async function ensureUserIndexes() {
       await UserModel.collection.dropIndex("email_1");
     }
   } catch {
-    // Collection or index may not exist yet
   }
   await UserModel.syncIndexes().catch(() => {});
 }

@@ -54,7 +54,6 @@ app.use("/api/mandates", mandateRoutes);
 app.use("/api/whatsapp", whatsappRoutes);
 app.use("/api/admin", adminRoutes);
 
-// ===== FRIDAY AI =====
 app.post("/api/friday", async (req, res) => {
   try {
     const { message } = req.body;

@@ -96,7 +96,6 @@ export function TeacherShell({ children }: { children: React.ReactNode }) {
   return (
     <WorkspaceAuthGate requiredRole="teacher">
       <div className="flex min-h-screen bg-slate-50 text-navy-900">
-      {/* Desktop Sidebar */}
       <aside
         className={`no-print hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-slate-200/80 bg-white transition-all duration-200 ${
           collapsed ? "md:w-[76px]" : "md:w-64"
@@ -146,7 +145,6 @@ export function TeacherShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="no-print fixed inset-0 z-50 flex md:hidden">
           <div className="fixed inset-0 bg-navy-900/50" onClick={() => setMobileOpen(false)} />
@@ -176,7 +174,6 @@ export function TeacherShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
         <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
@@ -217,7 +214,6 @@ export function TeacherShell({ children }: { children: React.ReactNode }) {
             )}
             <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-2.5 py-1.5">
               {settings.teacherPhotoUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={settings.teacherPhotoUrl}
                   alt={user?.name ?? settings.teacherName}
@@ -238,7 +234,6 @@ export function TeacherShell({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
 
-      {/* Mobile Bottom Quick Nav */}
       <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white/95 py-1.5 backdrop-blur md:hidden">
         {[
           { href: "/dashboard", label: "Home", icon: LayoutDashboard },

@@ -151,7 +151,6 @@ export default function ParentActionPortalPage() {
           };
         });
       } catch {
-        // Ignore malformed SSE frames
       }
     });
     source.onerror = () => setLiveSynced(false);
@@ -422,7 +421,6 @@ export default function ParentActionPortalPage() {
 
   return (
     <div className="min-h-screen bg-slate-100/80 pb-12">
-      {/* Top Secure Bar */}
       <div className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <Link
@@ -439,13 +437,10 @@ export default function ParentActionPortalPage() {
         </div>
       </div>
 
-      {/* Mobile-First Container */}
       <div className="mx-auto mt-5 max-w-2xl space-y-4 px-4">
-        {/* Institute & Student Header Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
           <div className="flex items-center gap-3.5 border-b border-slate-100 pb-4">
             {instituteSettings.teacherPhotoUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={instituteSettings.teacherPhotoUrl}
                 alt={instituteSettings.teacherName || instituteSettings.instituteName}
@@ -481,7 +476,6 @@ export default function ParentActionPortalPage() {
           </div>
         </div>
 
-        {/* Tuition Fee & AutoPay Mandate Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -508,7 +502,6 @@ export default function ParentActionPortalPage() {
             </div>
           </div>
 
-          {/* Institute PhonePe QR Panel */}
           <div className="mt-4 flex flex-col items-center gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:flex-row sm:justify-between">
             <div className="space-y-1.5 text-center sm:text-left">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
@@ -551,7 +544,6 @@ export default function ParentActionPortalPage() {
             </div>
             {instituteSettings.phonepeQrUrl && (
               <div className="shrink-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={instituteSettings.phonepeQrUrl}
                   alt="Institute PhonePe QR code"
@@ -619,7 +611,6 @@ export default function ParentActionPortalPage() {
           </p>
         </div>
 
-        {/* Attendance History */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
@@ -706,7 +697,6 @@ export default function ParentActionPortalPage() {
           </div>
         </div>
 
-        {/* Recent Payment History */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft">
           <h2 className="border-b border-slate-100 pb-3 text-base font-bold text-navy-900">
             Recent Payment History
@@ -755,7 +745,6 @@ export default function ParentActionPortalPage() {
           </div>
         </div>
 
-        {/* Demo Reviewer Student Switcher */}
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-4 text-xs text-slate-600">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <span className="font-semibold text-navy-900">Demo Switcher (Preview any student):</span>
@@ -774,7 +763,6 @@ export default function ParentActionPortalPage() {
         </div>
       </div>
 
-      {/* Simulated UPI AutoPay Approval Modal */}
       <Modal
         open={autoPayModalOpen}
         onClose={() => setAutoPayModalOpen(false)}
@@ -876,7 +864,6 @@ export default function ParentActionPortalPage() {
         </form>
       </Modal>
 
-      {/* PhonePe & Google Pay Direct UPI Payment Modal */}
       <Modal
         open={upiPayModalOpen}
         onClose={() => setUpiPayModalOpen(false)}
@@ -911,7 +898,6 @@ export default function ParentActionPortalPage() {
             </div>
           </div>
 
-          {/* Uploaded PhonePe QR Code Section */}
           {instituteSettings.phonepeQrUrl && (
             <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center">
               <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-navy-900">
@@ -920,7 +906,6 @@ export default function ParentActionPortalPage() {
               </div>
 
               <div className="mt-3 flex justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={instituteSettings.phonepeQrUrl}
                   alt="Institute PhonePe QR code"

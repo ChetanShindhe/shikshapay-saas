@@ -15,7 +15,6 @@ interface PhonePeQrUploadBoxProps {
   onRemove?: () => void | Promise<void>;
 }
 
-/** Shared click-to-select, drag-and-drop, and paste PhonePe QR code uploader. */
 export function PhonePeQrUploadBox({
   qrUrl,
   title,
@@ -97,7 +96,6 @@ export function PhonePeQrUploadBox({
         <div className="mt-4 flex flex-col items-center gap-4 rounded-xl border border-purple-200/80 bg-white p-4 sm:flex-row sm:justify-between">
           <div className="flex flex-col items-center gap-3 sm:flex-row">
             <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-soft">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={qrUrl}
                 alt="Uploaded PhonePe QR preview"

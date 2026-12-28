@@ -243,7 +243,6 @@ export default function StudentsPage() {
         </button>
       </div>
 
-      {/* Filters */}
       <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-12">
         <div className="relative sm:col-span-3">
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
@@ -327,7 +326,6 @@ export default function StudentsPage() {
         </div>
       </div>
 
-      {/* List / Table */}
       {filtered.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -345,7 +343,6 @@ export default function StudentsPage() {
         />
       ) : (
         <>
-          {/* Mobile Card View */}
           <div className="space-y-3 lg:hidden">
             {paginated.map((stu) => {
               const att = computeStudentAttendanceStats(stu.id, attendance, {
@@ -429,7 +426,6 @@ export default function StudentsPage() {
             })}
           </div>
 
-          {/* Desktop Table View */}
           <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft lg:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -525,7 +521,6 @@ export default function StudentsPage() {
             </div>
           </div>
 
-          {/* Pagination */}
           <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-slate-600 shadow-soft">
             <span>
               Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} of{" "}
@@ -558,7 +553,6 @@ export default function StudentsPage() {
         </>
       )}
 
-      {/* Add / Edit Student Modal */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -743,7 +737,6 @@ export default function StudentsPage() {
         </form>
       </Modal>
 
-      {/* View Student Modal */}
       <Modal
         open={viewingStudent !== null}
         onClose={() => setViewingStudent(null)}
@@ -804,7 +797,6 @@ export default function StudentsPage() {
                 </div>
               </div>
 
-              {/* Monthly Attendance Summary */}
               <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -869,7 +861,6 @@ export default function StudentsPage() {
         })()}
       </Modal>
 
-      {/* Delete Confirmation */}
       <ConfirmDialog
         open={deletingStudent !== null}
         onClose={() => setDeletingStudent(null)}

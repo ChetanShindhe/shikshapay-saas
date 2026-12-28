@@ -172,7 +172,6 @@ export function MarketingPage() {
 
   return (
     <div className="min-h-screen bg-white text-navy-900">
-      {/* Navbar */}
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
           <BrandLogo href="/" subtitle="Tuition & AutoPay SaaS" />
@@ -221,7 +220,6 @@ export function MarketingPage() {
           </button>
         </div>
 
-        {/* Mobile Nav */}
         {mobileMenuOpen && (
           <div className="border-t border-slate-200 bg-white px-4 py-4 md:hidden">
             <div className="flex flex-col gap-3 text-sm font-medium text-slate-700">
@@ -259,7 +257,6 @@ export function MarketingPage() {
         )}
       </header>
 
-      {/* Hero Section */}
       <section id="home" className="relative overflow-hidden border-b border-slate-100 bg-slate-50/60 py-14 sm:py-20 lg:py-24">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-6">
@@ -290,7 +287,6 @@ export function MarketingPage() {
               </a>
             </div>
 
-            {/* Direct Demo Entry Strip */}
             <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200/80 pt-6 text-xs font-medium text-slate-500">
               <span className="text-slate-700 font-semibold">Interactive Demos:</span>
               <Link href="/dashboard" className="text-teal-700 hover:underline">
@@ -307,7 +303,6 @@ export function MarketingPage() {
             </div>
           </div>
 
-          {/* Right Side SaaS Dashboard Mockup */}
           <div className="lg:col-span-6">
             <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-elevated sm:p-6">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -342,7 +337,6 @@ export function MarketingPage() {
                 </div>
               </div>
 
-              {/* Simulated Batch Attendance Card */}
               <div className="mt-4 rounded-xl border border-slate-200/80 p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -390,7 +384,6 @@ export function MarketingPage() {
         </div>
       </section>
 
-      {/* Features Section */}
       <section id="features" className="py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
@@ -423,7 +416,6 @@ export function MarketingPage() {
         </div>
       </section>
 
-      {/* How It Works */}
       <section id="how-it-works" className="border-y border-slate-100 bg-slate-50/70 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
@@ -450,7 +442,6 @@ export function MarketingPage() {
         </div>
       </section>
 
-      {/* Interactive Dashboard Preview + Benefits */}
       <section className="py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-12 lg:grid-cols-12">
@@ -586,7 +577,6 @@ export function MarketingPage() {
         </div>
       </section>
 
-      {/* Pricing Section */}
       <section id="pricing" className="border-y border-slate-100 bg-slate-50/70 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
@@ -647,7 +637,6 @@ export function MarketingPage() {
         </div>
       </section>
 
-      {/* FAQ Section */}
       <section className="py-16 sm:py-20">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
           <div className="text-center">
@@ -689,7 +678,6 @@ export function MarketingPage() {
         </div>
       </section>
 
-      {/* Contact Section */}
       <section id="contact" className="border-t border-slate-100 bg-slate-50/70 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-10 lg:grid-cols-12">
@@ -781,7 +769,6 @@ export function MarketingPage() {
         </div>
       </section>
 
-      {/* Footer */}
       <footer className="border-t border-slate-200 bg-navy-900 py-12 text-slate-300">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 md:grid-cols-4 lg:px-8">
           <div className="md:col-span-1">

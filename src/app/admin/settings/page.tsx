@@ -194,7 +194,6 @@ export default function AdminPlatformSettingsPage() {
           </div>
         </div>
 
-        {/* Owner SaaS Subscription PhonePe QR & UPI Setup */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -308,7 +307,6 @@ export default function AdminPlatformSettingsPage() {
         </div>
       </form>
 
-      {/* Personal App Creator Login Credentials */}
       <form
         autoComplete="off"
         onSubmit={async (e) => {

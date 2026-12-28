@@ -16,7 +16,6 @@ export function WhatsAppPhonePreview({
 }: WhatsAppPhonePreviewProps) {
   return (
     <div className="mx-auto w-full max-w-[330px] overflow-hidden rounded-[26px] border border-slate-200 bg-[#EFEAE2] shadow-card">
-      {/* Header */}
       <div className="flex items-center gap-3 bg-[#075E54] px-4 py-3 text-white">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-500 text-xs font-bold text-white">
           SP
@@ -30,7 +29,6 @@ export function WhatsAppPhonePreview({
         </div>
       </div>
 
-      {/* Chat Body */}
       <div className="space-y-3 p-4">
         <div className="mx-auto w-fit rounded-lg bg-white/80 px-2.5 py-0.5 text-[10px] font-medium text-slate-500 shadow-sm">
           TODAY

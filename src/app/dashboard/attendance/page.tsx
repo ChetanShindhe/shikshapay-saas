@@ -64,7 +64,6 @@ export default function AttendancePage() {
   const [alertModalLogs, setAlertModalLogs] = useState<WhatsAppLog[]>([]);
   const [activeModalIndex, setActiveModalIndex] = useState(0);
 
-  // History filters
   const currentMonthKey = getTodayISO().slice(0, 7);
   const [historyBatch, setHistoryBatch] = useState<string>("all");
   const [historyDate, setHistoryDate] = useState<string>("");
@@ -88,7 +87,6 @@ export default function AttendancePage() {
     setSubmittedResults(null);
   }, [selectedBatchId, selectedDate]);
 
-  // Initialize statuses: load existing attendance for batch+date if saved, else default ALL to Present
   useEffect(() => {
     const existing = attendance.filter(
       (a) => a.batchId === selectedBatchId && a.date === selectedDate
@@ -250,7 +248,6 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Tabs */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-navy-900">Attendance Management</h1>
@@ -295,7 +292,6 @@ export default function AttendancePage() {
 
       {activeTab === "mark" ? (
         <div className="space-y-5">
-          {/* Batch + Date Controls */}
           <div className="grid gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-12 sm:p-5">
             <div className="lg:col-span-5">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -342,7 +338,6 @@ export default function AttendancePage() {
             </div>
           </div>
 
-          {/* Mobile-First Student Toggle List */}
           {batchStudents.length === 0 ? (
             <EmptyState
               icon={UserCheck}
@@ -413,7 +408,6 @@ export default function AttendancePage() {
                       </div>
                     </div>
 
-                    {/* Large Touch-Friendly Toggle Buttons */}
                     <div className="grid grid-cols-2 gap-2.5 sm:w-64">
                       <button
                         type="button"
@@ -444,7 +438,6 @@ export default function AttendancePage() {
                 );
               })}
 
-              {/* Sticky-style Summary & Submit Bar */}
               <div className="flex flex-col gap-4 rounded-2xl border border-teal-200 bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm font-bold text-navy-900">
@@ -469,7 +462,6 @@ export default function AttendancePage() {
             </div>
           )}
 
-          {/* Simulated WhatsApp Results After Submission */}
           {submittedResults && (
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-soft">
               <div className="flex items-start justify-between gap-4">
@@ -540,7 +532,6 @@ export default function AttendancePage() {
       ) : activeTab === "monthly" ? (
         <AttendancePercentageBoard />
       ) : (
-        /* Attendance History Tab */
         <div className="space-y-4">
           <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-4">
             <div className="relative">
@@ -646,7 +637,6 @@ export default function AttendancePage() {
         </div>
       )}
 
-      {/* Confirm Submission Modal */}
       <ConfirmDialog
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
@@ -674,7 +664,6 @@ export default function AttendancePage() {
         </div>
       </ConfirmDialog>
 
-      {/* Bigger WhatsApp Message Sent Alert Modal */}
       <Modal
         open={activeAlertLog !== null}
         onClose={() => setAlertModalLogs([])}
@@ -688,7 +677,6 @@ export default function AttendancePage() {
       >
         {activeAlertLog && (
           <div className="space-y-5">
-            {/* Prominent Green "Message Sent" Banner */}
             <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
@@ -713,7 +701,6 @@ export default function AttendancePage() {
               </div>
             </div>
 
-            {/* Switcher if multiple absent students were submitted together */}
             {alertModalLogs.length > 1 && (
               <div className="flex flex-wrap gap-2">
                 {alertModalLogs.map((log, idx) => {
@@ -738,7 +725,6 @@ export default function AttendancePage() {
               </div>
             )}
 
-            {/* Details + Large WhatsApp Phone Preview */}
             <div className="grid items-center gap-6 md:grid-cols-12">
               <div className="space-y-4 md:col-span-6">
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 text-sm">

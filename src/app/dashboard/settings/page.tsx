@@ -227,7 +227,6 @@ export default function SettingsPage() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      {/* Page Header + Primary Save Action */}
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -270,15 +269,12 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {/* Main 12-Column Settings Grid */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Left Sidebar Summary & Section Nav */}
         <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4">
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft">
             <div className="bg-navy-900 px-5 py-5 text-white">
               <div className="flex items-center gap-3.5">
                 {watchedTeacherPhotoUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={watchedTeacherPhotoUrl}
                     alt={watchedTeacherName || "Professor profile"}
@@ -360,9 +356,7 @@ export default function SettingsPage() {
           </nav>
         </aside>
 
-        {/* Right Form Sections */}
         <div className="space-y-6 lg:col-span-8">
-          {/* 1. Teacher Profile & Contact */}
           <section
             id="profile"
             className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft"
@@ -383,7 +377,6 @@ export default function SettingsPage() {
 
             <input type="hidden" {...register("teacherPhotoUrl")} />
 
-            {/* Professor Profile Photo Uploader */}
             <div
               onDragEnter={(e) => {
                 e.preventDefault();
@@ -409,7 +402,6 @@ export default function SettingsPage() {
             >
               <div className="flex items-center gap-4">
                 {watchedTeacherPhotoUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={watchedTeacherPhotoUrl}
                     alt={watchedTeacherName || "Professor"}
@@ -494,7 +486,6 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* 2. Institute Details */}
           <section
             id="institute"
             className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft"
@@ -541,7 +532,6 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* 3. Notification Preferences */}
           <section
             id="notifications"
             className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft"
@@ -619,7 +609,6 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* 4. Fee Collection, UPI & PhonePe QR */}
           <section
             id="upi"
             className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft"
@@ -744,7 +733,6 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* Bottom Save Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-soft">
             <p className="text-xs text-slate-500">
               Changes apply immediately to receipts, WhatsApp templates, and Parent Portal UPI links.

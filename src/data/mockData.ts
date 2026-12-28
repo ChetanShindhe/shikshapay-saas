@@ -394,7 +394,6 @@ export const INITIAL_STUDENTS: Student[] = [
 ];
 
 const BASE_INITIAL_ATTENDANCE: AttendanceRecord[] = [
-  // Today's records for Class 10 CBSE Maths & Class 12 Physics JEE (partial)
   { id: "att-t1", date: today, batchId: "batch-10-math", studentId: "stu-1", status: "Present", markedAt: `${today}T16:05:00` },
   { id: "att-t2", date: today, batchId: "batch-10-math", studentId: "stu-2", status: "Present", markedAt: `${today}T16:05:00` },
   { id: "att-t3", date: today, batchId: "batch-10-math", studentId: "stu-3", status: "Absent", markedAt: `${today}T16:05:00`, notifiedParent: true },
@@ -402,7 +401,6 @@ const BASE_INITIAL_ATTENDANCE: AttendanceRecord[] = [
   { id: "att-t5", date: today, batchId: "batch-9-sci", studentId: "stu-9", status: "Present", markedAt: `${today}T15:08:00` },
   { id: "att-t6", date: today, batchId: "batch-9-sci", studentId: "stu-10", status: "Present", markedAt: `${today}T15:08:00` },
   { id: "att-t7", date: today, batchId: "batch-9-sci", studentId: "stu-11", status: "Absent", markedAt: `${today}T15:08:00`, notifiedParent: true },
-  // Yesterday
   { id: "att-y1", date: daysAgoISO(1), batchId: "batch-10-math", studentId: "stu-1", status: "Present", markedAt: `${daysAgoISO(1)}T16:04:00` },
   { id: "att-y2", date: daysAgoISO(1), batchId: "batch-10-math", studentId: "stu-2", status: "Present", markedAt: `${daysAgoISO(1)}T16:04:00` },
   { id: "att-y3", date: daysAgoISO(1), batchId: "batch-10-math", studentId: "stu-3", status: "Present", markedAt: `${daysAgoISO(1)}T16:04:00` },
@@ -411,7 +409,6 @@ const BASE_INITIAL_ATTENDANCE: AttendanceRecord[] = [
   { id: "att-y6", date: daysAgoISO(1), batchId: "batch-12-phys", studentId: "stu-6", status: "Absent", markedAt: `${daysAgoISO(1)}T17:50:00`, notifiedParent: true },
   { id: "att-y7", date: daysAgoISO(1), batchId: "batch-12-phys", studentId: "stu-7", status: "Present", markedAt: `${daysAgoISO(1)}T17:50:00` },
   { id: "att-y8", date: daysAgoISO(1), batchId: "batch-12-phys", studentId: "stu-8", status: "Present", markedAt: `${daysAgoISO(1)}T17:50:00` },
-  // 2 days ago
   { id: "att-2d1", date: daysAgoISO(2), batchId: "batch-10-math", studentId: "stu-1", status: "Present", markedAt: `${daysAgoISO(2)}T16:05:00` },
   { id: "att-2d2", date: daysAgoISO(2), batchId: "batch-10-math", studentId: "stu-2", status: "Absent", markedAt: `${daysAgoISO(2)}T16:05:00`, notifiedParent: true },
   { id: "att-2d3", date: daysAgoISO(2), batchId: "batch-10-math", studentId: "stu-3", status: "Present", markedAt: `${daysAgoISO(2)}T16:05:00` },
@@ -419,11 +416,9 @@ const BASE_INITIAL_ATTENDANCE: AttendanceRecord[] = [
   { id: "att-2d5", date: daysAgoISO(2), batchId: "batch-11-chem", studentId: "stu-12", status: "Present", markedAt: `${daysAgoISO(2)}T07:40:00` },
   { id: "att-2d6", date: daysAgoISO(2), batchId: "batch-11-chem", studentId: "stu-13", status: "Present", markedAt: `${daysAgoISO(2)}T07:40:00` },
   { id: "att-2d7", date: daysAgoISO(2), batchId: "batch-11-chem", studentId: "stu-14", status: "Present", markedAt: `${daysAgoISO(2)}T07:40:00` },
-  // 4 days ago for Aarav's rich parent history
   { id: "att-4d1", date: daysAgoISO(4), batchId: "batch-10-math", studentId: "stu-1", status: "Present", markedAt: `${daysAgoISO(4)}T16:05:00` },
   { id: "att-5d1", date: daysAgoISO(5), batchId: "batch-10-math", studentId: "stu-1", status: "Absent", markedAt: `${daysAgoISO(5)}T16:05:00`, notifiedParent: true },
   { id: "att-6d1", date: daysAgoISO(6), batchId: "batch-10-math", studentId: "stu-1", status: "Present", markedAt: `${daysAgoISO(6)}T16:05:00` },
-  // Class 10 State Maths & Science attendance history
   { id: "att-st1", date: daysAgoISO(1), batchId: "batch-10-state-math", studentId: "stu-15", status: "Present", markedAt: `${daysAgoISO(1)}T14:05:00` },
   { id: "att-st2", date: daysAgoISO(1), batchId: "batch-10-state-math", studentId: "stu-16", status: "Absent", markedAt: `${daysAgoISO(1)}T14:05:00`, notifiedParent: true },
   { id: "att-st3", date: daysAgoISO(1), batchId: "batch-10-state-sci", studentId: "stu-17", status: "Present", markedAt: `${daysAgoISO(1)}T16:20:00` },
@@ -441,7 +436,7 @@ function buildMonthlyAttendanceHistory(): AttendanceRecord[] {
     const dateObj = new Date();
     dateObj.setDate(dateObj.getDate() - daysAgo);
     const dayOfWeek = dateObj.getDay();
-    if (dayOfWeek === 0) continue; // Skip Sundays
+    if (dayOfWeek === 0) continue;
 
     const dateISO = daysAgoISO(daysAgo);
 
@@ -634,7 +629,6 @@ export const INITIAL_PAYMENTS: PaymentRecord[] = [
     method: "UPI AutoPay",
     status: "Pending",
   },
-  // November historical receipts for Aarav & others
   {
     id: "pay-nov-1",
     receiptNo: "RCPT-2026-0912",
@@ -852,7 +846,6 @@ export const WEEKLY_ATTENDANCE_SERIES = [
   { day: "Sat", present: 94, absent: 6 },
 ];
 
-// Super Admin Mock Data
 export const INITIAL_ADMIN_TEACHERS: AdminTeacher[] = [
   {
     id: "t-1",

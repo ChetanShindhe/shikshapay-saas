@@ -120,7 +120,6 @@ interface AppContextValue extends PersistedState {
     startBillingMonth?: string;
   }) => Promise<boolean>;
 
-  // Auth
   login: (input: {
     username: string;
     password: string;
@@ -137,17 +136,14 @@ interface AppContextValue extends PersistedState {
   }) => Promise<AuthUser>;
   logout: () => Promise<void>;
 
-  // Student CRUD
   addStudent: (input: Omit<Student, "id" | "slug" | "joinedDate">) => Promise<Student | null>;
   updateStudent: (id: string, patch: Partial<Student>) => Promise<void>;
   deleteStudent: (id: string) => Promise<void>;
 
-  // Batch CRUD
   addBatch: (input: Omit<Batch, "id" | "createdAt">) => Promise<Batch | null>;
   updateBatch: (id: string, patch: Partial<Batch>) => Promise<void>;
   deleteBatch: (id: string) => Promise<void>;
 
-  // Manual Weekly Timetable CRUD
   addTimetableEntries: (
     input: Omit<TimetableEntry, "id" | "day" | "createdAt"> & { days: Weekday[] }
   ) => Promise<TimetableEntry[] | null>;
@@ -161,7 +157,6 @@ interface AppContextValue extends PersistedState {
     replace?: boolean
   ) => Promise<{ entries: TimetableEntry[]; addedCount: number } | null>;
 
-  // Attendance
   submitBatchAttendance: (
     batchId: string,
     date: string,
@@ -169,7 +164,6 @@ interface AppContextValue extends PersistedState {
     alreadyNotifiedStudentIds?: string[]
   ) => Promise<{ presentCount: number; absentCount: number; sentLogs: WhatsAppLog[] }>;
 
-  // Payments
   markPaymentPaid: (
     paymentId: string,
     method?: PaymentRecord["method"],
@@ -177,7 +171,6 @@ interface AppContextValue extends PersistedState {
   ) => Promise<boolean>;
   sendFeeReminder: (studentId: string, amount: number) => Promise<void>;
 
-  // AutoPay Mandates
   generateMandateLink: (
     studentId: string,
     monthlyAmount: number,
@@ -189,14 +182,12 @@ interface AppContextValue extends PersistedState {
     upiHandle?: string
   ) => Promise<void>;
 
-  // WhatsApp
   sendWhatsAppSimulation: (
     studentId: string,
     messageType: WhatsAppMessageType,
     customContent?: string
   ) => Promise<WhatsAppLog | null>;
 
-  // Settings & Subscription
   updateSettings: (patch: Partial<TeacherSettings>) => Promise<boolean>;
   upgradeSubscription: (
     planId: PlanId,
@@ -212,7 +203,6 @@ interface AppContextValue extends PersistedState {
   } | null>;
   toggleSubscriptionStatus: (status: TeacherSubscription["status"]) => Promise<void>;
 
-  // Super Admin
   toggleAdminTeacherStatus: (teacherId: string) => Promise<void>;
   updatePlanDetails: (planId: PlanId, patch: Partial<SubscriptionPlan>) => Promise<void>;
   updateAdminSettings: (patch: Partial<AdminPlatformSettings>) => Promise<boolean>;
@@ -367,7 +357,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           });
         }
       } catch {
-        // Ignore malformed SSE frames
       }
     };
 
@@ -424,7 +413,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       await apiFetch("/api/auth/logout", { method: "POST" });
     } catch {
-      // Clear local session state even if network fails
     }
     setUser(null);
     setState(getDefaultState());

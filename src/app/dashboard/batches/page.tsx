@@ -304,7 +304,6 @@ export default function BatchesPage() {
         onSelectBatch={setDetailsBatch}
       />
 
-      {/* Create / Edit Batch Modal */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -441,7 +440,6 @@ export default function BatchesPage() {
         </form>
       </Modal>
 
-      {/* Batch Details Modal */}
       <Modal
         open={detailsBatch !== null}
         onClose={() => setDetailsBatch(null)}
@@ -497,7 +495,6 @@ export default function BatchesPage() {
         )}
       </Modal>
 
-      {/* Delete Batch Confirm */}
       <ConfirmDialog
         open={deletingBatch !== null}
         onClose={() => setDeletingBatch(null)}

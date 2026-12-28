@@ -77,7 +77,6 @@ function SubscriptionSuccessContent() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Subscription Success Confirmation Banner */}
       <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-6 shadow-card no-print">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
@@ -106,7 +105,6 @@ function SubscriptionSuccessContent() {
         </div>
       </div>
 
-      {/* Official Printable Subscription Payment Receipt */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-6">
           <div>
@@ -193,7 +191,6 @@ function SubscriptionSuccessContent() {
         </p>
       </div>
 
-      {/* Action Buttons */}
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
         <div className="flex flex-wrap items-center gap-3">
           <Link

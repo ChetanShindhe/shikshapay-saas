@@ -38,7 +38,6 @@ export default function SubscriptionBillingPage() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
 
-  // Paid plan QR checkout modal state
   const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionPlan | null>(null);
   const [utrInput, setUtrInput] = useState("");
   const [receiptPhone, setReceiptPhone] = useState("");
@@ -136,7 +135,6 @@ export default function SubscriptionBillingPage() {
         </p>
       </div>
 
-      {/* Current Subscription Card */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card">
         <div className="flex flex-col gap-4 border-b border-slate-100 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -177,7 +175,6 @@ export default function SubscriptionBillingPage() {
           </div>
         </div>
 
-        {/* Quotas */}
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
             <div className="flex items-center justify-between text-xs font-semibold">
@@ -215,7 +212,6 @@ export default function SubscriptionBillingPage() {
         </div>
       </div>
 
-      {/* Direct Plans Grid (Pay via QR Code to Unlock Access) */}
       <div className="space-y-3">
         <div>
           <h3 className="text-base font-bold text-navy-900">Available SaaS Plans</h3>
@@ -296,7 +292,6 @@ export default function SubscriptionBillingPage() {
         </div>
       </div>
 
-      {/* Billing History */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft">
         <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4">
           <CreditCard className="h-4 w-4 text-teal-600" />
@@ -357,7 +352,6 @@ export default function SubscriptionBillingPage() {
         </div>
       </div>
 
-      {/* Choose Plan Modal */}
       <Modal
         open={upgradeOpen}
         onClose={() => setUpgradeOpen(false)}
@@ -411,7 +405,6 @@ export default function SubscriptionBillingPage() {
         </div>
       </Modal>
 
-      {/* QR-Only Subscription Payment Modal */}
       <Modal
         open={checkoutPlan !== null}
         onClose={() => setCheckoutPlan(null)}
@@ -440,7 +433,6 @@ export default function SubscriptionBillingPage() {
                     Scan &amp; Pay QR Code
                   </div>
                   <div className="mt-3 flex justify-center">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={ownerQrUrl}
                       alt="App Creator Payment QR Code"
@@ -520,7 +512,6 @@ export default function SubscriptionBillingPage() {
         )}
       </Modal>
 
-      {/* Manage Subscription Modal */}
       <Modal
         open={manageOpen}
         onClose={() => setManageOpen(false)}

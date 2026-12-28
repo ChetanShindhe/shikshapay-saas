@@ -79,7 +79,6 @@ export default function FeesPage() {
   const [utrInput, setUtrInput] = useState("");
   const [submittingPaid, setSubmittingPaid] = useState(false);
 
-  // Realtime UPI QR Collector Modal state
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrStudentId, setQrStudentId] = useState("");
   const [qrPaymentId, setQrPaymentId] = useState<string | null>(null);
@@ -230,7 +229,6 @@ export default function FeesPage() {
         </div>
       </div>
 
-      {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Fees"
@@ -262,7 +260,6 @@ export default function FeesPage() {
         />
       </div>
 
-      {/* Filters */}
       <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
@@ -307,7 +304,6 @@ export default function FeesPage() {
         />
       </div>
 
-      {/* Table */}
       {enrichedPayments.length === 0 ? (
         <EmptyState
           icon={IndianRupee}
@@ -589,7 +585,6 @@ export default function FeesPage() {
               <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-center">
                 {settings.phonepeQrUrl ? (
                   <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={settings.phonepeQrUrl}
                       alt="Uploaded PhonePe QR code"

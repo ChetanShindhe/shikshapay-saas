@@ -66,7 +66,6 @@ const APP_SCHEMES: Record<UpiAppId, string> = {
   bhim: "upi://pay",
 };
 
-/** Builds an NPCI-compliant query string and returns app-specific and universal UPI deep links. */
 export function buildUpiLinks(params: UpiIntentParams): {
   universal: string;
   phonepe: string;

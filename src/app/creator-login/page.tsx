@@ -75,7 +75,6 @@ export default function AppCreatorLoginPage() {
         setNextPath(nextParam);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const onSubmit = async (values: CreatorLoginValues) => {

@@ -108,7 +108,6 @@ export function AttendancePercentageBoard() {
 
   return (
     <div className="space-y-5">
-      {/* Filters */}
       <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative lg:col-span-4">
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
@@ -164,7 +163,6 @@ export function AttendancePercentageBoard() {
         </div>
       </div>
 
-      {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           title="Overall Attendance %"
@@ -204,7 +202,6 @@ export function AttendancePercentageBoard() {
         />
       ) : (
         <>
-          {/* Mobile Cards */}
           <div className="space-y-3 lg:hidden">
             {rows.map(({ student, batch, stats, cumulativeStats, projectedIfAbsentToday }) => {
               const tone = getAttendancePercentageTone(stats.percentage);
@@ -283,7 +280,6 @@ export function AttendancePercentageBoard() {
             })}
           </div>
 
-          {/* Desktop Table */}
           <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft lg:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">

@@ -1,4 +1,3 @@
-/** Compresses and normalizes an uploaded image File into a data URL. */
 export function compressImageFile(
   file: File,
   {

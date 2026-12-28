@@ -13,7 +13,6 @@ export const WEEKDAY_LABELS: Record<Weekday, string> = {
   Sun: "Sunday",
 };
 
-/** Returns configured weekdays for a batch, falling back cleanly for legacy MongoDB docs. */
 export function getBatchWeekdays(batch: Batch, fallbackIndex = 0): Weekday[] {
   if (Array.isArray(batch.days) && batch.days.length > 0) {
     return batch.days;
@@ -23,7 +22,6 @@ export function getBatchWeekdays(batch: Batch, fallbackIndex = 0): Weekday[] {
     : ["Mon", "Tue", "Thu", "Sat"];
 }
 
-/** Parses start time like "7:30 AM – 9:00 AM" or "4:15 PM - 5:30 PM" to minutes from midnight. */
 export function parseTimingStartMinutes(timing: string): number {
   const match = timing.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i);
   if (!match) return 24 * 60;
@@ -41,7 +39,6 @@ export interface TimetableRow {
   byDay: Record<Weekday, Batch[]>;
 }
 
-/** Groups batches into chronologically sorted time-slot rows across weekdays. */
 export function buildTimetableRows(batches: Batch[]): TimetableRow[] {
   const slotMap = new Map<string, TimetableRow>();
 
@@ -80,7 +77,6 @@ export interface ManualTimetableRow {
   byDay: Record<Weekday, TimetableEntry[]>;
 }
 
-/** Groups manually created timetable entries into chronologically sorted time-slot rows. */
 export function buildManualTimetableRows(entries: TimetableEntry[]): ManualTimetableRow[] {
   const slotMap = new Map<string, ManualTimetableRow>();
 

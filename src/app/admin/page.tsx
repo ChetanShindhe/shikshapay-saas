@@ -44,7 +44,6 @@ export default function AdminOverviewPage() {
         </p>
       </div>
 
-      {/* 6 Platform Stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard
           title="Registered Teachers"
@@ -90,7 +89,6 @@ export default function AdminOverviewPage() {
         />
       </div>
 
-      {/* MRR Chart + Recent Transactions */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft lg:col-span-7">
           <div className="flex items-center justify-between">
@@ -177,7 +175,6 @@ export default function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* Teacher Management Quick Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="text-base font-semibold text-navy-900">Registered Teachers & Institutes</h2>

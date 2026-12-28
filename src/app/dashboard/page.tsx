@@ -143,7 +143,6 @@ export default function TeacherOverviewPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header + Quick Actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-navy-900">Dashboard Overview</h1>
@@ -178,7 +177,6 @@ export default function TeacherOverviewPage() {
         </div>
       </div>
 
-      {/* 6 Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard
           title="Total Students"
@@ -224,7 +222,6 @@ export default function TeacherOverviewPage() {
         />
       </div>
 
-      {/* Charts Row */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft lg:col-span-7">
           <div className="flex items-center justify-between">
@@ -332,9 +329,7 @@ export default function TeacherOverviewPage() {
         </div>
       </div>
 
-      {/* Bottom 3-Column Feed */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Recent Payments */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-base font-semibold text-navy-900">Recent Payments</h2>
@@ -372,7 +367,6 @@ export default function TeacherOverviewPage() {
           </div>
         </div>
 
-        {/* Recent Absent Notifications */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-base font-semibold text-navy-900">Recent Absent Alerts</h2>
@@ -404,7 +398,6 @@ export default function TeacherOverviewPage() {
           </div>
         </div>
 
-        {/* Upcoming Fee Collections */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-soft">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-base font-semibold text-navy-900">Upcoming & Due Collections</h2>
