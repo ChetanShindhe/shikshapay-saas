@@ -1,3 +1,4 @@
+"use client";
 import * as XLSX from "xlsx";
 
 export default function AttendanceExcel({ attendance }: any) {
