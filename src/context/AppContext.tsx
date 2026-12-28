@@ -13,6 +13,7 @@ import {
   PaymentRecord,
   PlanId,
   Student,
+  SubscriptionInvoice,
   SubscriptionPlan,
   TeacherSettings,
   TeacherSubscription,
@@ -199,8 +200,16 @@ interface AppContextValue extends PersistedState {
   updateSettings: (patch: Partial<TeacherSettings>) => Promise<boolean>;
   upgradeSubscription: (
     planId: PlanId,
-    payment?: { utr?: string; payerUpi?: string; paymentMethod?: string }
-  ) => Promise<boolean>;
+    payment?: {
+      utr?: string;
+      payerUpi?: string;
+      paymentMethod?: string;
+      whatsappPhone?: string;
+    }
+  ) => Promise<{
+    invoice: SubscriptionInvoice | null;
+    whatsappSent: boolean;
+  } | null>;
   toggleSubscriptionStatus: (status: TeacherSubscription["status"]) => Promise<void>;
 
   // Super Admin
@@ -912,12 +921,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const upgradeSubscription = useCallback(
     async (
       planId: PlanId,
-      payment?: { utr?: string; payerUpi?: string; paymentMethod?: string }
+      payment?: {
+        utr?: string;
+        payerUpi?: string;
+        paymentMethod?: string;
+        whatsappPhone?: string;
+      }
     ) => {
       try {
         const res = await apiFetch<{
           subscription: TeacherSubscription;
+          invoice?: SubscriptionInvoice | null;
           transaction?: AdminTransaction | null;
+          whatsappLog?: WhatsAppLog | null;
         }>("/api/subscription", {
           method: "POST",
           body: JSON.stringify({ planId, ...(payment ?? {}) }),
@@ -928,11 +944,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           adminTransactions: res.transaction
             ? [res.transaction, ...prev.adminTransactions]
             : prev.adminTransactions,
+          whatsappLogs: res.whatsappLog
+            ? [res.whatsappLog, ...prev.whatsappLogs]
+            : prev.whatsappLogs,
         }));
-        return true;
+        return {
+          invoice: res.invoice ?? res.subscription.billingHistory[0] ?? null,
+          whatsappSent: Boolean(res.whatsappLog),
+        };
       } catch (err) {
         reportError(err, "Could not complete subscription payment");
-        return false;
+        return null;
       }
     },
     [reportError]

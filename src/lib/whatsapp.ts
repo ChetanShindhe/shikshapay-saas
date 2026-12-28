@@ -51,3 +51,37 @@ export function buildPaymentReceiptWhatsAppText(input: {
   lines.push(``, `Thank you! — ${input.instituteName}`);
   return lines.join("\n");
 }
+
+/** Builds a formatted WhatsApp receipt message for SaaS subscription payments. */
+export function buildSubscriptionReceiptWhatsAppText(input: {
+  teacherName: string;
+  instituteName: string;
+  planName: string;
+  receiptNo: string;
+  amountFormatted: string;
+  paymentDateFormatted: string;
+  renewalDateFormatted: string;
+  method: string;
+  transactionRef?: string;
+}): string {
+  const lines = [
+    `*Subscription Payment Receipt — ShikshaPay*`,
+    `Namaste ${input.teacherName} ji,`,
+    `Your ${input.planName} subscription is now ACTIVE! Receipt details:`,
+    ``,
+    `• Receipt No: ${input.receiptNo}`,
+    `• Plan: ${input.planName}`,
+    `• Institute: ${input.instituteName}`,
+    `• Amount Paid: ${input.amountFormatted}`,
+    `• Payment Mode: ${input.method}`,
+    `• Payment Date: ${input.paymentDateFormatted}`,
+    `• Valid Until: ${input.renewalDateFormatted}`,
+  ];
+
+  if (input.transactionRef) {
+    lines.push(`• Ref / UTR: ${input.transactionRef}`);
+  }
+
+  lines.push(``, `Thank you for choosing ShikshaPay!`);
+  return lines.join("\n");
+}

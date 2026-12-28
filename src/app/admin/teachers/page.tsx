@@ -76,54 +76,64 @@ export default function AdminTeachersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((t) => {
-                const planName = plans.find((p) => p.id === t.planId)?.name ?? t.planId;
-                return (
-                  <tr key={t.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-navy-900">{t.name}</p>
-                      <p className="text-xs text-slate-500">
-                        {t.username ? `@${t.username}` : t.phone ? `+91 ${t.phone}` : t.email || "—"}
-                      </p>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <p className="font-medium text-navy-900">{t.instituteName}</p>
-                      <p className="text-xs text-slate-500">{t.city}</p>
-                    </td>
-                    <td className="px-5 py-3.5 font-medium text-teal-700">{planName}</td>
-                    <td className="px-5 py-3.5 tabular-nums">{t.studentsCount}</td>
-                    <td className="px-5 py-3.5 font-semibold text-navy-900 tabular-nums">
-                      {formatINR(t.monthlyCollection)}
-                    </td>
-                    <td className="px-5 py-3.5 text-xs text-slate-500">
-                      {formatIndianDate(t.joinedDate)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge
-                        label={t.status}
-                        tone={
-                          t.status === "Active" ? "emerald" : t.status === "Trial" ? "amber" : "rose"
-                        }
-                      />
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          toggleAdminTeacherStatus(t.id);
-                          showToast({
-                            title: t.status === "Suspended" ? "Account restored" : "Account suspended",
-                            variant: "info",
-                          });
-                        }}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        {t.status === "Suspended" ? "Activate" : "Suspend"}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-10 text-center text-xs text-slate-500">
+                    {adminTeachers.length === 0
+                      ? "No teachers registered yet."
+                      : "No teachers match your search."}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((t) => {
+                  const planName = plans.find((p) => p.id === t.planId)?.name ?? t.planId;
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-navy-900">{t.name}</p>
+                        <p className="text-xs text-slate-500">
+                          {t.username ? `@${t.username}` : t.phone ? `+91 ${t.phone}` : t.email || "—"}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <p className="font-medium text-navy-900">{t.instituteName}</p>
+                        <p className="text-xs text-slate-500">{t.city || "—"}</p>
+                      </td>
+                      <td className="px-5 py-3.5 font-medium text-teal-700">{planName}</td>
+                      <td className="px-5 py-3.5 tabular-nums">{t.studentsCount}</td>
+                      <td className="px-5 py-3.5 font-semibold text-navy-900 tabular-nums">
+                        {formatINR(t.monthlyCollection)}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-slate-500">
+                        {formatIndianDate(t.joinedDate)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge
+                          label={t.status}
+                          tone={
+                            t.status === "Active" ? "emerald" : t.status === "Trial" ? "amber" : "rose"
+                          }
+                        />
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            toggleAdminTeacherStatus(t.id);
+                            showToast({
+                              title: t.status === "Suspended" ? "Account restored" : "Account suspended",
+                              variant: "info",
+                            });
+                          }}
+                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          {t.status === "Suspended" ? "Activate" : "Suspend"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

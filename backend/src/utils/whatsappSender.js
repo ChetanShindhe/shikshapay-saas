@@ -35,6 +35,43 @@ export function buildPaymentReceiptMessage({ student, payment, settings, payerUp
   return lines.join("\n");
 }
 
+export function buildSubscriptionReceiptMessage({
+  teacherName,
+  instituteName,
+  planName,
+  amount,
+  receiptNo,
+  paymentDate,
+  renewalDate,
+  method,
+  transactionRef,
+}) {
+  const amountText = `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+  const paidDateText = formatIndianDate(paymentDate);
+  const renewalDateText = formatIndianDate(renewalDate);
+
+  const lines = [
+    `*Subscription Payment Receipt — ShikshaPay*`,
+    `Namaste ${teacherName} ji,`,
+    `Your ${planName} subscription is now ACTIVE! Here are your receipt details:`,
+    ``,
+    `• Receipt No: ${receiptNo}`,
+    `• Plan: ${planName}`,
+    `• Institute: ${instituteName || "ShikshaPay Workspace"}`,
+    `• Amount Paid: ${amountText}`,
+    `• Payment Mode: ${method || "PhonePe QR"}`,
+    `• Payment Date: ${paidDateText}`,
+    `• Valid Until: ${renewalDateText}`,
+  ];
+
+  if (transactionRef) {
+    lines.push(`• Ref / UTR: ${transactionRef}`);
+  }
+
+  lines.push(``, `Thank you for choosing ShikshaPay!`);
+  return lines.join("\n");
+}
+
 export function getWhatsAppConfig() {
   const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
   const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN || "").trim();

@@ -6,7 +6,7 @@ import { useApp } from "@/context/AppContext";
 import { formatIndianDateTime } from "@/lib/format";
 
 export default function AdminWhatsAppLogsPage() {
-  const { whatsappLogs, settings } = useApp();
+  const { whatsappLogs, adminTeachers, settings } = useApp();
 
   return (
     <div className="space-y-6">
@@ -33,25 +33,37 @@ export default function AdminWhatsAppLogsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {whatsappLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5 font-medium text-navy-900 whitespace-nowrap">
-                    {settings.instituteName}
-                  </td>
-                  <td className="px-5 py-3.5 whitespace-nowrap">
-                    <p className="font-semibold text-navy-900">{log.parentName}</p>
-                    <p className="text-xs text-slate-500">+91 {log.parentPhone}</p>
-                  </td>
-                  <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">{log.messageType}</td>
-                  <td className="px-5 py-3.5 max-w-md text-xs text-slate-600">{log.content}</td>
-                  <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                    {formatIndianDateTime(log.timestamp)}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge label={log.status} tone={getWhatsAppTone(log.status)} />
+              {whatsappLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-xs text-slate-500">
+                    No WhatsApp delivery logs yet. Logs appear once registered teachers send notifications.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                whatsappLogs.map((log) => {
+                  const logOwnerId = (log as { ownerId?: string }).ownerId;
+                  const teacher = adminTeachers.find((t) => t.ownerId === logOwnerId);
+                  return (
+                    <tr key={log.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3.5 font-medium text-navy-900 whitespace-nowrap">
+                        {teacher?.instituteName || settings.instituteName || "—"}
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <p className="font-semibold text-navy-900">{log.parentName}</p>
+                        <p className="text-xs text-slate-500">+91 {log.parentPhone}</p>
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">{log.messageType}</td>
+                      <td className="px-5 py-3.5 max-w-md text-xs text-slate-600">{log.content}</td>
+                      <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
+                        {formatIndianDateTime(log.timestamp)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge label={log.status} tone={getWhatsAppTone(log.status)} />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

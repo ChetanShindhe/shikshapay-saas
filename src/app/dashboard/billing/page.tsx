@@ -2,11 +2,13 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   CreditCard,
+  FileText,
   LogIn,
   QrCode,
   ShieldCheck,
@@ -20,11 +22,13 @@ import { isValidUtr } from "@/lib/upi";
 import { PlanId, SubscriptionPlan } from "@/types";
 
 export default function SubscriptionBillingPage() {
+  const router = useRouter();
   const {
     user,
     plans,
     subscription,
     students,
+    settings,
     adminSettings,
     upgradeSubscription,
     toggleSubscriptionStatus,
@@ -37,9 +41,11 @@ export default function SubscriptionBillingPage() {
   // Paid plan QR checkout modal state
   const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionPlan | null>(null);
   const [utrInput, setUtrInput] = useState("");
+  const [receiptPhone, setReceiptPhone] = useState("");
   const [submittingPayment, setSubmittingPayment] = useState(false);
 
   const isOwner = user?.role === "admin";
+  const savedPhone = (settings.phone || user?.phone || "").trim();
   const currentPlan = plans.find((p) => p.id === subscription.planId) ?? plans[2] ?? plans[0];
   const studentLimit = Math.max(1, currentPlan?.studentLimit ?? 1);
   const whatsappLimit = Math.max(1, currentPlan?.whatsappLimit ?? 1);
@@ -68,6 +74,7 @@ export default function SubscriptionBillingPage() {
     setUpgradeOpen(false);
     setCheckoutPlan(plan);
     setUtrInput("");
+    setReceiptPhone(savedPhone);
   };
 
   const handleConfirmPlanPayment = async (e: React.FormEvent) => {
@@ -95,17 +102,25 @@ export default function SubscriptionBillingPage() {
 
     setSubmittingPayment(true);
     try {
-      const ok = await upgradeSubscription(checkoutPlan.id as PlanId, {
+      const cleanedPhone = receiptPhone.trim();
+      const result = await upgradeSubscription(checkoutPlan.id as PlanId, {
         utr: cleanedUtr,
         paymentMethod: "PhonePe QR",
+        ...(cleanedPhone ? { whatsappPhone: cleanedPhone } : {}),
       });
-      if (ok) {
+      if (result) {
         showToast({
           title: `${checkoutPlan.name} Unlocked & Active!`,
-          description: `Payment of ${formatINR(checkoutPlan.price)} verified (${cleanedUtr}). You now have full access.`,
+          description: result.whatsappSent
+            ? "Subscription active and payment receipt sent to WhatsApp."
+            : `Payment of ${formatINR(checkoutPlan.price)} verified (${cleanedUtr}).`,
           variant: "success",
         });
         setCheckoutPlan(null);
+        const params = new URLSearchParams();
+        if (result.invoice?.id) params.set("invoiceId", result.invoice.id);
+        if (result.whatsappSent) params.set("waSent", "1");
+        router.push(`/dashboard/billing/success?${params.toString()}`);
       }
     } finally {
       setSubmittingPayment(false);
@@ -296,12 +311,13 @@ export default function SubscriptionBillingPage() {
                 <th className="px-5 py-3.5">Payment / UTR</th>
                 <th className="px-5 py-3.5">Amount</th>
                 <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5 text-right">Receipt</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {subscription.billingHistory.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-5 py-8 text-center text-xs text-slate-500">
+                  <td colSpan={6} className="px-5 py-8 text-center text-xs text-slate-500">
                     No subscription payments yet.
                   </td>
                 </tr>
@@ -323,6 +339,15 @@ export default function SubscriptionBillingPage() {
                     </td>
                     <td className="px-5 py-3.5">
                       <StatusBadge label={inv.status} tone="emerald" />
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <Link
+                        href={`/dashboard/billing/success?invoiceId=${encodeURIComponent(inv.id)}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-navy-900 hover:bg-slate-50"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-teal-600" />
+                        View Receipt
+                      </Link>
                     </td>
                   </tr>
                 ))
@@ -441,6 +466,21 @@ export default function SubscriptionBillingPage() {
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-teal-500"
                   />
                 </div>
+
+                {!savedPhone && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      WhatsApp Number for Receipt (Optional)
+                    </label>
+                    <input
+                      value={receiptPhone}
+                      onChange={(e) => setReceiptPhone(e.target.value)}
+                      placeholder="e.g. 9820123456"
+                      inputMode="tel"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+                    />
+                  </div>
+                )}
 
                 <button
                   type="submit"

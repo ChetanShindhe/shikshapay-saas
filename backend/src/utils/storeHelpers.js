@@ -163,7 +163,11 @@ export async function getFullWorkspaceState(user) {
     ownerId ? PaymentModel.find(ownerFilter).sort({ paymentDate: -1 }).lean() : Promise.resolve([]),
     ownerId ? MandateModel.find(ownerFilter).sort({ createdAt: 1 }).lean() : Promise.resolve([]),
     ownerId ? TimetableEntryModel.find(ownerFilter).sort({ createdAt: 1 }).lean() : Promise.resolve([]),
-    ownerId ? WhatsAppLogModel.find(ownerFilter).sort({ timestamp: -1 }).lean() : Promise.resolve([]),
+    includeAdmin
+      ? WhatsAppLogModel.find({}).sort({ timestamp: -1 }).lean()
+      : ownerId
+        ? WhatsAppLogModel.find(ownerFilter).sort({ timestamp: -1 }).lean()
+        : Promise.resolve([]),
     PlanModel.find({}).sort({ price: 1 }).lean(),
     getTeacherSettings(user),
     getTeacherSubscription(ownerId),
@@ -171,6 +175,38 @@ export async function getFullWorkspaceState(user) {
     includeAdmin ? AdminTransactionModel.find({}).sort({ date: -1 }).lean() : Promise.resolve([]),
     getConfigData("admin_settings", INITIAL_ADMIN_SETTINGS),
   ]);
+
+  let enrichedAdminTeachers = adminTeachers;
+  if (includeAdmin && adminTeachers.length > 0) {
+    const teacherOwnerIds = adminTeachers.map((t) => t.ownerId).filter(Boolean);
+    if (teacherOwnerIds.length > 0) {
+      const [allStudents, paidPayments] = await Promise.all([
+        StudentModel.find({ ownerId: { $in: teacherOwnerIds } }, { ownerId: 1 }).lean(),
+        PaymentModel.find(
+          { ownerId: { $in: teacherOwnerIds }, status: "Paid" },
+          { ownerId: 1, amount: 1 }
+        ).lean(),
+      ]);
+
+      const studentCounts = new Map();
+      for (const s of allStudents) {
+        studentCounts.set(s.ownerId, (studentCounts.get(s.ownerId) ?? 0) + 1);
+      }
+
+      const feeTotals = new Map();
+      for (const p of paidPayments) {
+        feeTotals.set(p.ownerId, (feeTotals.get(p.ownerId) ?? 0) + (Number(p.amount) || 0));
+      }
+
+      enrichedAdminTeachers = adminTeachers.map((t) => ({
+        ...t,
+        studentsCount: t.ownerId ? studentCounts.get(t.ownerId) ?? t.studentsCount : t.studentsCount,
+        monthlyCollection: t.ownerId
+          ? feeTotals.get(t.ownerId) ?? t.monthlyCollection
+          : t.monthlyCollection,
+      }));
+    }
+  }
 
   const plans = dbPlans.length > 0 ? stripMongoIds(dbPlans) : SUBSCRIPTION_PLANS;
 
@@ -185,7 +221,7 @@ export async function getFullWorkspaceState(user) {
     plans,
     settings,
     subscription,
-    adminTeachers: stripMongoIds(adminTeachers),
+    adminTeachers: stripMongoIds(enrichedAdminTeachers),
     adminTransactions: stripMongoIds(adminTransactions),
     adminSettings,
   };

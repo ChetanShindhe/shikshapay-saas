@@ -28,6 +28,10 @@ import {
   getWorkspaceOwnerId,
   setConfigData,
 } from "../utils/storeHelpers.js";
+import {
+  buildSubscriptionReceiptMessage,
+  createAndSendWhatsAppLog,
+} from "../utils/whatsappSender.js";
 
 const router = Router();
 
@@ -92,11 +96,13 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
     const ownerId = getWorkspaceOwnerId(req.user);
-    const { planId, status, utr, payerUpi, paymentMethod } = req.body ?? {};
+    const { planId, status, utr, payerUpi, paymentMethod, whatsappPhone } = req.body ?? {};
     const current = await getTeacherSubscription(ownerId);
 
     let next = current;
     let recordedTransaction = null;
+    let createdInvoice = null;
+    let whatsappLog = null;
 
     if (planId) {
       const plan =
@@ -170,26 +176,71 @@ router.post(
         );
       }
 
+      const nowTs = Date.now();
+      const todayISO = getTodayISO();
       const nextRenewal = new Date();
       nextRenewal.setMonth(nextRenewal.getMonth() + 1);
+      const nextRenewalISO = nextRenewal.toISOString().slice(0, 10);
+      const receiptNo = `SUB-${String(nowTs).slice(-6)}`;
+
+      createdInvoice = {
+        id: `inv-${nowTs}`,
+        receiptNo,
+        date: todayISO,
+        planName: plan.name,
+        amount: plan.price,
+        status: "Paid",
+        method: resolvedMethod,
+        renewalDate: nextRenewalISO,
+        ...(formattedRef ? { transactionRef: formattedRef } : {}),
+      };
+
+      const teacherSettings = await getTeacherSettings(req.user);
+      const rawPhone =
+        typeof whatsappPhone === "string" && whatsappPhone.trim()
+          ? whatsappPhone.trim()
+          : teacherSettings?.phone || req.user.phone || "";
+      const phoneDigits = String(rawPhone).replace(/\D/g, "");
+
+      if (plan.price > 0 && phoneDigits.length >= 10) {
+        const receiptContent = buildSubscriptionReceiptMessage({
+          teacherName: req.user.name,
+          instituteName: teacherSettings?.instituteName || req.user.instituteName || req.user.name,
+          planName: plan.name,
+          amount: plan.price,
+          receiptNo,
+          paymentDate: todayISO,
+          renewalDate: nextRenewalISO,
+          method: resolvedMethod,
+          transactionRef: formattedRef,
+        });
+
+        whatsappLog = await createAndSendWhatsAppLog({
+          id: `wa-sub-${nowTs}`,
+          ownerId,
+          studentId: req.user.id,
+          parentName: req.user.name,
+          parentPhone: phoneDigits.slice(-10),
+          messageType: "Payment Confirmation",
+          content: receiptContent,
+          timestamp: new Date().toISOString(),
+          templateParams: [
+            req.user.name,
+            plan.name,
+            `₹${Number(plan.price).toLocaleString("en-IN")}`,
+            receiptNo,
+          ],
+        });
+      }
 
       next = {
         ...current,
         planId,
         status: plan.price === 0 ? "Trialing" : "Active",
-        renewalDate: nextRenewal.toISOString().slice(0, 10),
-        billingHistory: [
-          {
-            id: `inv-${Date.now()}`,
-            date: getTodayISO(),
-            planName: plan.name,
-            amount: plan.price,
-            status: "Paid",
-            method: resolvedMethod,
-            ...(formattedRef ? { transactionRef: formattedRef } : {}),
-          },
-          ...current.billingHistory,
-        ],
+        renewalDate: nextRenewalISO,
+        whatsappUsedThisMonth:
+          (current.whatsappUsedThisMonth ?? 0) + (whatsappLog ? 1 : 0),
+        billingHistory: [createdInvoice, ...current.billingHistory],
       };
     } else if (status) {
       if (!["Active", "Trialing", "Past Due", "Cancelled"].includes(status)) {
@@ -201,7 +252,12 @@ router.post(
     }
 
     await setConfigData(getTeacherSubscriptionKey(ownerId), next);
-    return res.json({ subscription: next, transaction: recordedTransaction });
+    return res.json({
+      subscription: next,
+      invoice: createdInvoice,
+      transaction: recordedTransaction,
+      whatsappLog,
+    });
   })
 );
 

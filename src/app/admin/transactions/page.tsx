@@ -72,25 +72,35 @@ export default function AdminTransactionsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rows.map((tx) => (
-                <tr key={tx.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5 font-mono text-xs font-semibold text-slate-700">
-                    {tx.reference}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <p className="font-semibold text-navy-900">{tx.instituteName}</p>
-                    <p className="text-xs text-slate-500">{tx.teacherName}</p>
-                  </td>
-                  <td className="px-5 py-3.5 text-slate-600">{tx.type}</td>
-                  <td className="px-5 py-3.5 text-slate-600">{formatIndianDate(tx.date)}</td>
-                  <td className="px-5 py-3.5 font-bold text-navy-900 tabular-nums">
-                    {formatINR(tx.amount)}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge label={tx.status} tone={getPaymentTone(tx.status)} />
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-xs text-slate-500">
+                    {adminTransactions.length === 0
+                      ? "No payment transactions yet."
+                      : "No transactions match your search or filter."}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                rows.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-slate-50/70">
+                    <td className="px-5 py-3.5 font-mono text-xs font-semibold text-slate-700">
+                      {tx.reference}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold text-navy-900">{tx.instituteName}</p>
+                      <p className="text-xs text-slate-500">{tx.teacherName}</p>
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-600">{tx.type}</td>
+                    <td className="px-5 py-3.5 text-slate-600">{formatIndianDate(tx.date)}</td>
+                    <td className="px-5 py-3.5 font-bold text-navy-900 tabular-nums">
+                      {formatINR(tx.amount)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <StatusBadge label={tx.status} tone={getPaymentTone(tx.status)} />
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

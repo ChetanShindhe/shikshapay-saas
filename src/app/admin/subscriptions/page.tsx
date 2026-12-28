@@ -33,37 +33,45 @@ export default function AdminSubscriptionsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {adminTeachers.map((t) => {
-                const plan = plans.find((p) => p.id === t.planId);
-                return (
-                  <tr key={t.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-navy-900">{t.instituteName}</p>
-                      <p className="text-xs text-slate-500">{t.name}</p>
-                    </td>
-                    <td className="px-5 py-3.5 font-semibold text-teal-700">
-                      {plan?.name ?? t.planId}
-                    </td>
-                    <td className="px-5 py-3.5 font-bold text-navy-900 tabular-nums">
-                      {formatINR(plan?.price ?? 0)}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600 tabular-nums">
-                      {t.studentsCount} / {plan?.studentLimit ?? 0}
-                    </td>
-                    <td className="px-5 py-3.5 text-xs text-slate-500">
-                      {formatIndianDate(t.joinedDate)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge
-                        label={t.status}
-                        tone={
-                          t.status === "Active" ? "emerald" : t.status === "Trial" ? "amber" : "rose"
-                        }
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
+              {adminTeachers.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-xs text-slate-500">
+                    No subscriptions yet. Subscriptions appear once teachers register.
+                  </td>
+                </tr>
+              ) : (
+                adminTeachers.map((t) => {
+                  const plan = plans.find((p) => p.id === t.planId);
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-navy-900">{t.instituteName}</p>
+                        <p className="text-xs text-slate-500">{t.name}</p>
+                      </td>
+                      <td className="px-5 py-3.5 font-semibold text-teal-700">
+                        {plan?.name ?? t.planId}
+                      </td>
+                      <td className="px-5 py-3.5 font-bold text-navy-900 tabular-nums">
+                        {formatINR(plan?.price ?? 0)}
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-600 tabular-nums">
+                        {t.studentsCount} / {plan?.studentLimit ?? 0}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-slate-500">
+                        {formatIndianDate(t.joinedDate)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge
+                          label={t.status}
+                          tone={
+                            t.status === "Active" ? "emerald" : t.status === "Trial" ? "amber" : "rose"
+                          }
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

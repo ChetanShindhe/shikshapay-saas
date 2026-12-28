@@ -27,28 +27,35 @@ export async function POST(req: NextRequest) {
     );
 
     let next: TeacherSubscription = current;
+    let createdInvoice = null;
 
     if (body.planId) {
       const plan = await PlanModel.findOne({ id: body.planId }).lean();
       if (!plan) {
         return NextResponse.json({ error: "Plan not found." }, { status: 404 });
       }
+      const nowTs = Date.now();
       const nextRenewal = new Date();
       nextRenewal.setMonth(nextRenewal.getMonth() + 1);
+      const nextRenewalISO = nextRenewal.toISOString().slice(0, 10);
+
+      createdInvoice = {
+        id: `inv-${nowTs}`,
+        receiptNo: `SUB-${String(nowTs).slice(-6)}`,
+        date: getTodayISO(),
+        planName: plan.name,
+        amount: plan.price,
+        status: "Paid" as const,
+        renewalDate: nextRenewalISO,
+      };
 
       next = {
         ...current,
         planId: body.planId,
         status: body.planId === "starter" ? "Trialing" : "Active",
-        renewalDate: nextRenewal.toISOString().slice(0, 10),
+        renewalDate: nextRenewalISO,
         billingHistory: [
-          {
-            id: `inv-${Date.now()}`,
-            date: getTodayISO(),
-            planName: plan.name,
-            amount: plan.price,
-            status: "Paid",
-          },
+          createdInvoice,
           ...current.billingHistory,
         ],
       };
@@ -65,7 +72,7 @@ export async function POST(req: NextRequest) {
     }
 
     await setConfigData("teacher_subscription", next as unknown as Record<string, unknown>);
-    return NextResponse.json({ subscription: next });
+    return NextResponse.json({ subscription: next, invoice: createdInvoice });
   } catch (err) {
     return handleApiError(err);
   }

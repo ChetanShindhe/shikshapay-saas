@@ -321,7 +321,7 @@ export default function WhatsAppNotificationsPage() {
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       <p className="font-semibold text-navy-900">{log.parentName}</p>
                       <p className="text-xs text-slate-500">
-                        {log.student?.name ?? "Student"} • +91 {log.parentPhone}
+                        {log.student?.name ?? (log.id.startsWith("wa-sub-") ? "SaaS Subscription" : "Student")} • +91 {log.parentPhone}
                       </p>
                     </td>
                     <td className="px-5 py-3.5 whitespace-nowrap">

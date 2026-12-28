@@ -147,20 +147,24 @@ export interface SubscriptionPlan {
   highlighted?: boolean;
 }
 
+export interface SubscriptionInvoice {
+  id: string;
+  receiptNo?: string;
+  date: string;
+  planName: string;
+  amount: number;
+  status: "Paid" | "Pending";
+  method?: string;
+  transactionRef?: string;
+  renewalDate?: string;
+}
+
 export interface TeacherSubscription {
   planId: PlanId;
   status: "Active" | "Trialing" | "Past Due" | "Cancelled";
   renewalDate: string;
   whatsappUsedThisMonth: number;
-  billingHistory: {
-    id: string;
-    date: string;
-    planName: string;
-    amount: number;
-    status: "Paid" | "Pending";
-    method?: string;
-    transactionRef?: string;
-  }[];
+  billingHistory: SubscriptionInvoice[];
 }
 
 // Super Admin Types

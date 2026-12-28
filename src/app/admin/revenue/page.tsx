@@ -12,10 +12,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ADMIN_MRR_SERIES } from "@/data/mockData";
+import { useApp } from "@/context/AppContext";
+import { buildAdminRevenueSeries } from "@/lib/adminAnalytics";
 import { formatINR } from "@/lib/format";
 
 export default function AdminRevenueAnalyticsPage() {
+  const { adminTransactions, adminTeachers } = useApp();
+  const series = buildAdminRevenueSeries(adminTransactions, adminTeachers);
+
   return (
     <div className="space-y-6">
       <div>
@@ -30,26 +34,32 @@ export default function AdminRevenueAnalyticsPage() {
           <h2 className="text-base font-semibold text-navy-900">Monthly Recurring Revenue (MRR)</h2>
           <p className="text-xs text-slate-500">Subscription revenue across Basic & Pro plans</p>
           <div className="mt-4 h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={ADMIN_MRR_SERIES}>
-                <defs>
-                  <linearGradient id="adminMrr" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0D9488" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#0D9488" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#64748B" }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
-                />
-                <Tooltip formatter={(val) => formatINR(Number(val ?? 0))} />
-                <Area type="monotone" dataKey="mrr" name="SaaS MRR" stroke="#0D9488" strokeWidth={2.5} fill="url(#adminMrr)" />
-              </AreaChart>
-            </ResponsiveContainer>
+            {series.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 text-center text-xs text-slate-500">
+                No subscription revenue recorded yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={series}>
+                  <defs>
+                    <linearGradient id="adminMrr" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0D9488" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#0D9488" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: "#64748B" }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
+                  />
+                  <Tooltip formatter={(val) => formatINR(Number(val ?? 0))} />
+                  <Area type="monotone" dataKey="mrr" name="SaaS MRR" stroke="#0D9488" strokeWidth={2.5} fill="url(#adminMrr)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -59,20 +69,26 @@ export default function AdminRevenueAnalyticsPage() {
           </h2>
           <p className="text-xs text-slate-500">Total tuition fees collected by institutes</p>
           <div className="mt-4 h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={ADMIN_MRR_SERIES}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#64748B" }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v) => `₹${(v / 100000).toFixed(0)}L`}
-                />
-                <Tooltip formatter={(val) => formatINR(Number(val ?? 0))} />
-                <Bar dataKey="gtv" name="Tuition GTV" fill="#0B1526" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {series.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 text-center text-xs text-slate-500">
+                No tuition fee volume recorded yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={series}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: "#64748B" }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => (v >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : `₹${Math.round(v / 1000)}k`)}
+                  />
+                  <Tooltip formatter={(val) => formatINR(Number(val ?? 0))} />
+                  <Bar dataKey="gtv" name="Tuition GTV" fill="#0B1526" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>

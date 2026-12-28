@@ -22,17 +22,18 @@ import {
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge, getPaymentTone } from "@/components/ui/StatusBadge";
 import { useApp } from "@/context/AppContext";
-import { ADMIN_MRR_SERIES } from "@/data/mockData";
+import { buildAdminRevenueSeries, calculateAdminMrr } from "@/lib/adminAnalytics";
 import { formatIndianDate, formatINR } from "@/lib/format";
 
 export default function AdminOverviewPage() {
   const { adminTeachers, adminTransactions, plans, toggleAdminTeacherStatus, showToast } = useApp();
 
   const activeTeachers = adminTeachers.filter((t) => t.status === "Active").length;
-  const totalStudents = adminTeachers.reduce((acc, t) => acc + t.studentsCount, 0) + 1240;
-  const activeSubscriptions = adminTeachers.filter((t) => t.status !== "Suspended").length + 412;
-  const mrr = 368200;
-  const totalTransactions = adminTransactions.length + 1842;
+  const totalStudents = adminTeachers.reduce((acc, t) => acc + t.studentsCount, 0);
+  const activeSubscriptions = adminTeachers.filter((t) => t.status !== "Suspended").length;
+  const mrr = calculateAdminMrr(adminTeachers, plans);
+  const totalTransactions = adminTransactions.length;
+  const revenueSeries = buildAdminRevenueSeries(adminTransactions, adminTeachers);
 
   return (
     <div className="space-y-6">
@@ -47,15 +48,15 @@ export default function AdminOverviewPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard
           title="Registered Teachers"
-          value={adminTeachers.length + 480}
+          value={adminTeachers.length}
           subtitle="All onboarding"
           icon={Users}
           tone="navy"
         />
         <StatCard
           title="Active Teachers"
-          value={activeTeachers + 418}
-          subtitle="Weekly active"
+          value={activeTeachers}
+          subtitle="Active accounts"
           icon={UserCheck}
           tone="emerald"
         />
@@ -79,7 +80,6 @@ export default function AdminOverviewPage() {
           subtitle="SaaS MRR"
           icon={IndianRupee}
           tone="emerald"
-          trend="+11.7%"
         />
         <StatCard
           title="Total Transactions"
@@ -106,33 +106,39 @@ export default function AdminOverviewPage() {
             </Link>
           </div>
           <div className="mt-4 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={ADMIN_MRR_SERIES}>
-                <defs>
-                  <linearGradient id="mrrGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0D9488" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#0D9488" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#64748B" }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
-                />
-                <Tooltip formatter={(val) => formatINR(Number(val ?? 0))} />
-                <Area
-                  type="monotone"
-                  dataKey="mrr"
-                  name="MRR"
-                  stroke="#0D9488"
-                  strokeWidth={2.5}
-                  fill="url(#mrrGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            {revenueSeries.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 text-center text-xs text-slate-500">
+                No MRR data yet. Revenue growth appears here once teachers register and subscribe.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={revenueSeries}>
+                  <defs>
+                    <linearGradient id="mrrGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0D9488" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#0D9488" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: "#64748B" }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
+                  />
+                  <Tooltip formatter={(val) => formatINR(Number(val ?? 0))} />
+                  <Area
+                    type="monotone"
+                    dataKey="mrr"
+                    name="MRR"
+                    stroke="#0D9488"
+                    strokeWidth={2.5}
+                    fill="url(#mrrGrad)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -144,23 +150,29 @@ export default function AdminOverviewPage() {
             </Link>
           </div>
           <div className="mt-3 space-y-3">
-            {adminTransactions.slice(0, 5).map((tx) => (
-              <div
-                key={tx.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-navy-900">{tx.instituteName}</p>
-                  <p className="text-xs text-slate-500">
-                    {tx.type} • {formatIndianDate(tx.date)}
-                  </p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-bold text-navy-900 tabular-nums">{formatINR(tx.amount)}</p>
-                  <StatusBadge label={tx.status} tone={getPaymentTone(tx.status)} />
-                </div>
+            {adminTransactions.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-10 text-center text-xs text-slate-500">
+                No platform transactions yet.
               </div>
-            ))}
+            ) : (
+              adminTransactions.slice(0, 5).map((tx) => (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-navy-900">{tx.instituteName}</p>
+                    <p className="text-xs text-slate-500">
+                      {tx.type} • {formatIndianDate(tx.date)}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-bold text-navy-900 tabular-nums">{formatINR(tx.amount)}</p>
+                    <StatusBadge label={tx.status} tone={getPaymentTone(tx.status)} />
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -187,47 +199,55 @@ export default function AdminOverviewPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {adminTeachers.map((t) => {
-                const planName = plans.find((p) => p.id === t.planId)?.name ?? t.planId;
-                return (
-                  <tr key={t.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-navy-900">{t.name}</p>
-                      <p className="text-xs text-slate-500">{t.instituteName}</p>
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600">{t.city}</td>
-                    <td className="px-5 py-3.5 font-medium text-teal-700">{planName}</td>
-                    <td className="px-5 py-3.5 tabular-nums">{t.studentsCount}</td>
-                    <td className="px-5 py-3.5 font-semibold text-navy-900 tabular-nums">
-                      {formatINR(t.monthlyCollection)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge
-                        label={t.status}
-                        tone={
-                          t.status === "Active" ? "emerald" : t.status === "Trial" ? "amber" : "rose"
-                        }
-                      />
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          toggleAdminTeacherStatus(t.id);
-                          showToast({
-                            title: t.status === "Suspended" ? "Teacher activated" : "Teacher suspended",
-                            description: `${t.name} status updated.`,
-                            variant: "info",
-                          });
-                        }}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        {t.status === "Suspended" ? "Activate" : "Suspend"}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {adminTeachers.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-10 text-center text-xs text-slate-500">
+                    No teachers have registered yet.
+                  </td>
+                </tr>
+              ) : (
+                adminTeachers.map((t) => {
+                  const planName = plans.find((p) => p.id === t.planId)?.name ?? t.planId;
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-navy-900">{t.name}</p>
+                        <p className="text-xs text-slate-500">{t.instituteName}</p>
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-600">{t.city || "—"}</td>
+                      <td className="px-5 py-3.5 font-medium text-teal-700">{planName}</td>
+                      <td className="px-5 py-3.5 tabular-nums">{t.studentsCount}</td>
+                      <td className="px-5 py-3.5 font-semibold text-navy-900 tabular-nums">
+                        {formatINR(t.monthlyCollection)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge
+                          label={t.status}
+                          tone={
+                            t.status === "Active" ? "emerald" : t.status === "Trial" ? "amber" : "rose"
+                          }
+                        />
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            toggleAdminTeacherStatus(t.id);
+                            showToast({
+                              title: t.status === "Suspended" ? "Teacher activated" : "Teacher suspended",
+                              description: `${t.name} status updated.`,
+                              variant: "info",
+                            });
+                          }}
+                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          {t.status === "Suspended" ? "Activate" : "Suspend"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
