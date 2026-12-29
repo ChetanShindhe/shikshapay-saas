@@ -49,6 +49,32 @@ router.post(
         .json({ error: "Student name, parent name, phone, and batch are required." });
     }
 
+    const feeType = body.feeType === "yearly" ? "yearly" : "monthly";
+    const billingDate = Number(body.billingDate ?? 5);
+    const studentBillingMonth =
+      feeType === "yearly" ? Number(body.billingMonth) : undefined;
+
+    if (
+      !Number.isInteger(billingDate) ||
+      billingDate < 1 ||
+      billingDate > 28
+    ) {
+      return res
+        .status(400)
+        .json({ error: "Billing date must be between 1 and 28." });
+    }
+
+    if (
+      feeType === "yearly" &&
+      (!Number.isInteger(studentBillingMonth) ||
+        studentBillingMonth < 1 ||
+        studentBillingMonth > 12)
+    ) {
+      return res
+        .status(400)
+        .json({ error: "Billing month is required for yearly fee." });
+    }
+
     const settings = await getTeacherSettings(req.user);
     const activeYear = settings.academicYear || String(new Date().getFullYear());
     const receiptPrefix = settings.receiptPrefix || `RCPT-${activeYear}`;
@@ -61,7 +87,6 @@ router.post(
     const autoPayStatus = body.autoPayStatus ?? "Pending";
     const paymentStatus = body.paymentStatus ?? "Pending";
     const monthlyFee = Number(body.monthlyFee ?? 2500);
-    const billingDate = Number(body.billingDate ?? 5);
     const today = getTodayISO();
     const mandateCode = `MNDT-${activeYear}-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -74,7 +99,9 @@ router.post(
       parentPhone,
       batchId,
       monthlyFee,
+      feeType,
       billingDate,
+      billingMonth: studentBillingMonth,
       autoPayStatus,
       paymentStatus,
       mandateId: autoPayStatus !== "Not Set" ? mandateCode : undefined,
@@ -131,6 +158,14 @@ router.patch(
     delete patch.id;
     delete patch.slug;
     delete patch.ownerId;
+
+    if (patch.feeType && !["monthly", "yearly"].includes(patch.feeType)) {
+      return res.status(400).json({ error: "Invalid fee type." });
+    }
+
+    if (patch.feeType === "monthly") {
+      patch.billingMonth = undefined;
+    }
 
     const updated = await StudentModel.findOneAndUpdate(
       { id: req.params.id, ...buildOwnerFilter(ownerId) },
