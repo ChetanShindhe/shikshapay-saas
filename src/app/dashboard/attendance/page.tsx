@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AttendancePercentageBoard } from "@/components/dashboard/AttendancePercentageBoard";
 import AttendanceExcel from "@/components/dashboard/AttendanceExcel";
+import InternalsMarks from "@/components/dashboard/InternalsMarks";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { EmptyState, StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -64,7 +65,7 @@ export default function AttendancePage() {
   const [sentLogsByKey, setSentLogsByKey] = useState<Record<string, WhatsAppLog>>({});
   const [alertModalLogs, setAlertModalLogs] = useState<WhatsAppLog[]>([]);
   const [activeModalIndex, setActiveModalIndex] = useState(0);
-
+  
   const currentMonthKey = getTodayISO().slice(0, 7);
   const [historyBatch, setHistoryBatch] = useState<string>("all");
   const [historyDate, setHistoryDate] = useState<string>("");
