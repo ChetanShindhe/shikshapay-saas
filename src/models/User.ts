@@ -12,6 +12,7 @@ export interface UserDoc {
   role: UserRole;
   instituteName?: string;
   collegeCode?: string;
+  credentialsCustomized?: boolean;
   status: "Active" | "Trial" | "Suspended";
 }
 
@@ -26,6 +27,7 @@ const userSchema = new Schema<UserDoc>(
     role: { type: String, enum: ["teacher", "admin", "principal"], required: true, default: "teacher" },
     instituteName: { type: String, trim: true },
     collegeCode: { type: String, trim: true, uppercase: true, default: "" },
+    credentialsCustomized: { type: Boolean, default: false },
     status: { type: String, enum: ["Active", "Trial", "Suspended"], default: "Active" },
   },
   { ...CLEAN_SCHEMA_OPTIONS, timestamps: true }

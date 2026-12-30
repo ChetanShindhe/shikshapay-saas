@@ -135,6 +135,7 @@ router.patch(
       adminUser.passwordHash = await bcrypt.hash(newPassword, 10);
     }
 
+    adminUser.credentialsCustomized = true;
     await adminUser.save();
 
     const user = {

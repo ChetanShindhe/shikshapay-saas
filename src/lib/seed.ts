@@ -33,16 +33,31 @@ async function ensureUserIndexes(): Promise<void> {
 async function ensureAdminUserExists(): Promise<void> {
   await ensureUserIndexes();
 
-  const creatorUsername = (process.env.CREATOR_USERNAME || "admin").trim().toLowerCase();
-  const creatorPassword = process.env.CREATOR_PASSWORD || "demo-password-123";
+  const envUsername = (process.env.CREATOR_USERNAME || "").trim().toLowerCase();
+  const envPassword = process.env.CREATOR_PASSWORD || "";
+  const creatorUsername = envUsername || "admin";
+  const creatorPassword = envPassword || "demo-password-123";
 
   const existingAdmin = await UserModel.findOne({ role: "admin" }).lean();
   if (existingAdmin) {
+    const updates: Record<string, unknown> = {};
     if (!existingAdmin.username) {
-      await UserModel.updateOne(
-        { id: existingAdmin.id },
-        { $set: { username: creatorUsername } }
-      );
+      updates.username = creatorUsername;
+    } else if (
+      envUsername &&
+      !existingAdmin.credentialsCustomized &&
+      existingAdmin.username !== envUsername
+    ) {
+      updates.username = envUsername;
+    }
+    if (envPassword && !existingAdmin.credentialsCustomized) {
+      const same = await bcrypt.compare(envPassword, existingAdmin.passwordHash);
+      if (!same) {
+        updates.passwordHash = await bcrypt.hash(envPassword, 10);
+      }
+    }
+    if (Object.keys(updates).length > 0) {
+      await UserModel.updateOne({ id: existingAdmin.id }, { $set: updates });
     }
     return;
   }

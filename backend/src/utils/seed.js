@@ -33,19 +33,27 @@ async function ensureUserIndexes() {
 async function ensureAdminUserExists() {
   await ensureUserIndexes();
 
-  const creatorUsername = (process.env.CREATOR_USERNAME || "admin").trim().toLowerCase();
-  const creatorPassword = process.env.CREATOR_PASSWORD || "demo-password-123";
+  const envUsername = (process.env.CREATOR_USERNAME || "").trim().toLowerCase();
+  const envPassword = process.env.CREATOR_PASSWORD || "";
+  const creatorUsername = envUsername || "admin";
+  const creatorPassword = envPassword || "demo-password-123";
 
   const existingAdmin = await UserModel.findOne({ role: "admin" }).lean();
   if (existingAdmin) {
     const updates = {};
-    if (existingAdmin.username !== creatorUsername) {
+    if (!existingAdmin.username) {
       updates.username = creatorUsername;
+    } else if (
+      envUsername &&
+      !existingAdmin.credentialsCustomized &&
+      existingAdmin.username !== envUsername
+    ) {
+      updates.username = envUsername;
     }
-    if (process.env.CREATOR_PASSWORD) {
-      const same = await bcrypt.compare(creatorPassword, existingAdmin.passwordHash);
+    if (envPassword && !existingAdmin.credentialsCustomized) {
+      const same = await bcrypt.compare(envPassword, existingAdmin.passwordHash);
       if (!same) {
-        updates.passwordHash = await bcrypt.hash(creatorPassword, 10);
+        updates.passwordHash = await bcrypt.hash(envPassword, 10);
       }
     }
     if (Object.keys(updates).length > 0) {

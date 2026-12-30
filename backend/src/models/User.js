@@ -13,6 +13,7 @@ const userSchema = new Schema(
     instituteName: { type: String, trim: true },
     city: { type: String, trim: true, default: "" },
     collegeCode: { type: String, trim: true, uppercase: true, default: "" },
+    credentialsCustomized: { type: Boolean, default: false },
     status: { type: String, enum: ["Active", "Trial", "Suspended"], default: "Active" },
   },
   { ...CLEAN_SCHEMA_OPTIONS, timestamps: true }

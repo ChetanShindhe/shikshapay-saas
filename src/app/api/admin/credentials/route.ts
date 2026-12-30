@@ -75,6 +75,7 @@ export async function PATCH(req: NextRequest) {
       adminUser.passwordHash = await bcrypt.hash(newPassword, 10);
     }
 
+    adminUser.credentialsCustomized = true;
     await adminUser.save();
 
     const user: AuthUser = {
