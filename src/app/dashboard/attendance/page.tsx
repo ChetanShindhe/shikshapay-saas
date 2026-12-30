@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { AttendancePercentageBoard } from "@/components/dashboard/AttendancePercentageBoard";
 import AttendanceExcel from "@/components/dashboard/AttendanceExcel";
-import InternalsMarks from "@/components/dashboard/InternalsMarks";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { EmptyState, StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -376,7 +375,14 @@ export default function AttendancePage() {
 
       {activeTab === "monthly" && (
         <div className="space-y-4">
-          <AttendanceExcel />
+          <AttendancePercentageBoard />
+          <AttendanceExcel
+            attendance={attendance.map((rec) => ({
+              date: rec.date,
+              studentName: students.find((s) => s.id === rec.studentId)?.name || "",
+              status: rec.status,
+            }))}
+          />
         </div>
       )}
 

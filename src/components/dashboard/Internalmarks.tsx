@@ -126,7 +126,7 @@ export default function InternalsMarks() {
         `Dhanyavaad.`;
       const log = await sendWhatsAppSimulation(
         stu.id,
-        `${row.internal} Marks - ${row.subject}`,
+        "Internal Marks Report",
         msg
       );
       if (log) sent += 1;
