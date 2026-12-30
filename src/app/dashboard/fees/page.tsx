@@ -204,16 +204,14 @@ export default function FeesPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
-              realtimeConnected
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${realtimeConnected
                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                 : "border-slate-200 bg-white text-slate-600"
-            }`}
+              }`}
           >
             <span
-              className={`h-2 w-2 rounded-full ${
-                realtimeConnected ? "animate-pulse bg-emerald-500" : "bg-slate-400"
-              }`}
+              className={`h-2 w-2 rounded-full ${realtimeConnected ? "animate-pulse bg-emerald-500" : "bg-slate-400"
+                }`}
             />
             {realtimeConnected ? "Live QR Sync Active" : "Sync Reconnecting..."}
           </span>
@@ -455,9 +453,8 @@ export default function FeesPage() {
           <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-navy-900">
               <span
-                className={`h-2 w-2 rounded-full ${
-                  realtimeConnected ? "animate-pulse bg-emerald-500" : "bg-amber-500"
-                }`}
+                className={`h-2 w-2 rounded-full ${realtimeConnected ? "animate-pulse bg-emerald-500" : "bg-amber-500"
+                  }`}
               />
               {realtimeConnected
                 ? "Listening in real time for payment confirmation"
@@ -539,11 +536,10 @@ export default function FeesPage() {
                   <button
                     type="button"
                     onClick={() => setQrPayeeMode("upiId")}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
-                      qrPayeeMode === "upiId"
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${qrPayeeMode === "upiId"
                         ? "border-teal-600 bg-teal-50 text-teal-800"
                         : "border-slate-200 bg-white text-slate-600"
-                    }`}
+                      }`}
                   >
                     {settings.upiId}
                   </button>
@@ -551,11 +547,10 @@ export default function FeesPage() {
                     <button
                       type="button"
                       onClick={() => setQrPayeeMode("upiNumber")}
-                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
-                        qrPayeeMode === "upiNumber"
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${qrPayeeMode === "upiNumber"
                           ? "border-teal-600 bg-teal-50 text-teal-800"
                           : "border-slate-200 bg-white text-slate-600"
-                      }`}
+                        }`}
                     >
                       UPI No: {settings.upiNumber}
                     </button>
@@ -563,11 +558,10 @@ export default function FeesPage() {
                   <button
                     type="button"
                     onClick={() => setQrPayeeMode("manual")}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
-                      qrPayeeMode === "manual"
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${qrPayeeMode === "manual"
                         ? "border-teal-600 bg-teal-50 text-teal-800"
                         : "border-slate-200 bg-white text-slate-600"
-                    }`}
+                      }`}
                   >
                     Enter UPI Number Manually
                   </button>
@@ -679,8 +673,8 @@ export default function FeesPage() {
         description={
           markPaidTarget
             ? `${markPaidTarget.studentName} • ${markPaidTarget.payment.billingMonth} (${formatINR(
-                markPaidTarget.payment.amount
-              )})`
+              markPaidTarget.payment.amount
+            )})`
             : undefined
         }
         size="sm"
@@ -698,11 +692,10 @@ export default function FeesPage() {
                     key={method}
                     type="button"
                     onClick={() => setSelectedPayMethod(method)}
-                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                      active
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${active
                         ? "border-teal-600 bg-teal-50 text-teal-800"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
+                      }`}
                   >
                     {method}
                   </button>
