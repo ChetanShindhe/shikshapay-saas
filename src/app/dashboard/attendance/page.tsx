@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { AttendancePercentageBoard } from "@/components/dashboard/AttendancePercentageBoard";
+import AttendanceExcel from "@/components/dashboard/AttendanceExcel";
+import InternalsMarks from "@/components/dashboard/InternalsMarks";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { EmptyState, StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -63,7 +65,7 @@ export default function AttendancePage() {
   const [sentLogsByKey, setSentLogsByKey] = useState<Record<string, WhatsAppLog>>({});
   const [alertModalLogs, setAlertModalLogs] = useState<WhatsAppLog[]>([]);
   const [activeModalIndex, setActiveModalIndex] = useState(0);
-
+  
   const currentMonthKey = getTodayISO().slice(0, 7);
   const [historyBatch, setHistoryBatch] = useState<string>("all");
   const [historyDate, setHistoryDate] = useState<string>("");
@@ -215,588 +217,314 @@ export default function AttendancePage() {
           ? `${combinedLogs.length} WhatsApp alert(s) delivered to parents.`
           : "No absence alerts needed."
       }`,
-      variant: combinedLogs.length > 0 ? "whatsapp" : "success",
+      variant: combinedLogs.length > 0 ?
+
+        
+ "whatsapp" : "success",
     });
+    setConfirmOpen(false);
   };
 
-  const filteredHistory = useMemo(() => {
+  const historyRows = useMemo(() => {
     return attendance
-      .map((rec) => {
-        const student = students.find((s) => s.id === rec.studentId);
-        const batch = batches.find((b) => b.id === rec.batchId);
-        return { ...rec, student, batch };
-      })
-      .filter((item) => {
-        if (historyBatch !== "all" && item.batchId !== historyBatch) return false;
-        if (historyDate && item.date !== historyDate) return false;
-        if (historyStatus !== "all" && item.status !== historyStatus) return false;
-        if (
-          historySearch.trim() &&
-          !item.student?.name.toLowerCase().includes(historySearch.toLowerCase())
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .sort((a, b) => (a.date < b.date ? 1 : -1));
+      .filter((a) => historyBatch === "all" || a.batchId === historyBatch)
+      .filter((a) => !historyDate || a.date === historyDate)
+      .filter((a) => historyStatus === "all" || a.status === historyStatus)
+      .map((a) => ({
+        ...a,
+        student: students.find((s) => s.id === a.studentId),
+        batch: batches.find((b) => b.id === a.batchId),
+      }))
+      .filter((r) =>
+        r.student?.name.toLowerCase().includes(historySearch.toLowerCase())
+      )
+      .sort((a, b) => b.date.localeCompare(a.date));
   }, [attendance, students, batches, historyBatch, historyDate, historyStatus, historySearch]);
 
-  const activeAlertLog = alertModalLogs[activeModalIndex] ?? null;
-  const activeAlertStudent = activeAlertLog
-    ? students.find((s) => s.id === activeAlertLog.studentId)
-    : null;
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-navy-900">Attendance Management</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            All students start marked Present. Tap absent students and submit in seconds.
+          <h1 className="text-2xl font-bold">Attendance</h1>
+          <p className="text-sm text-slate-500">
+            {formatMonthLabel(currentMonthKey)}
           </p>
         </div>
-
-        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-soft self-start">
+        <div className="flex gap-2">
           <button
-            type="button"
             onClick={() => setActiveTab("mark")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-              activeTab === "mark" ? "bg-teal-600 text-white" : "text-slate-600 hover:bg-slate-50"
-            }`}
+            className={`rounded-lg px-4 py-2 text-sm font-medium ${activeTab === "mark" ? "bg-blue-600 text-white" : "bg-slate-100"}`}
           >
-            <CalendarCheck2 className="h-4 w-4" />
-            Mark Attendance
+            <CalendarCheck2 className="mr-1 inline h-4 w-4" /> Mark
           </button>
           <button
-            type="button"
             onClick={() => setActiveTab("monthly")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-              activeTab === "monthly" ? "bg-teal-600 text-white" : "text-slate-600 hover:bg-slate-50"
-            }`}
+            className={`rounded-lg px-4 py-2 text-sm font-medium ${activeTab === "monthly" ? "bg-blue-600 text-white" : "bg-slate-100"}`}
           >
-            <BarChart3 className="h-4 w-4" />
-            1st-Class % Summary
+            <BarChart3 className="mr-1 inline h-4 w-4" /> Monthly
           </button>
           <button
-            type="button"
             onClick={() => setActiveTab("history")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-              activeTab === "history" ? "bg-teal-600 text-white" : "text-slate-600 hover:bg-slate-50"
-            }`}
+            className={`rounded-lg px-4 py-2 text-sm font-medium ${activeTab === "history" ? "bg-blue-600 text-white" : "bg-slate-100"}`}
           >
-            <History className="h-4 w-4" />
-            Attendance History
+            <History className="mr-1 inline h-4 w-4" /> History
           </button>
         </div>
       </div>
 
-      {activeTab === "mark" ? (
-        <div className="space-y-5">
-          <div className="grid gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-12 sm:p-5">
-            <div className="lg:col-span-5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Select Batch
-              </label>
-              <select
-                value={selectedBatchId}
-                onChange={(e) => setSelectedBatchId(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-navy-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
-              >
-                {batches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {formatBatchLabel(b, settings.academicYear)} ({b.timing})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="lg:col-span-3">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Attendance Date
-              </label>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-navy-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
-              />
-            </div>
-
-            <div className="flex items-end justify-between gap-2 sm:col-span-2 lg:col-span-4">
-              <div className="flex flex-1 items-center gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs">
-                <span className="font-semibold text-emerald-700">{summary.presentCount} Present</span>
-                <span className="text-slate-300">•</span>
-                <span className="font-semibold text-rose-600">{summary.absentCount} Absent</span>
-              </div>
-              <button
-                type="button"
-                onClick={markAllPresent}
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Reset All Present
-              </button>
-            </div>
-          </div>
-
-          {batchStudents.length === 0 ? (
-            <EmptyState
-              icon={UserCheck}
-              title="No students in this batch"
-              description="Add students to this batch first to start marking daily attendance."
-            />
-          ) : (
-            <div className="space-y-3">
-              {batchStudents.map((stu) => {
-                const isPresent = (statuses[stu.id] ?? "Present") === "Present";
-                const sentLog = sentLogsByKey[`${selectedDate}::${selectedBatchId}::${stu.id}`];
-                const monthStats = computeStudentAttendanceStats(stu.id, attendance, {
-                  monthKey: selectedDate.slice(0, 7) || currentMonthKey,
-                });
-                const overallStats = computeStudentAttendanceStats(stu.id, attendance, {
-                  monthKey: "all",
-                });
-                return (
-                  <div
-                    key={stu.id}
-                    className={`flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft transition-all sm:flex-row sm:items-center sm:justify-between ${
-                      isPresent ? "border-slate-200/80" : "border-rose-200 bg-rose-50/30"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <div
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                          isPresent
-                            ? "bg-teal-100 text-teal-800"
-                            : "bg-rose-100 text-rose-700"
-                        }`}
-                      >
-                        {getInitials(stu.name)}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-base font-semibold text-navy-900">{stu.name}</p>
-                        <p className="text-xs text-slate-500">
-                          Parent: {stu.parentName} (+91 {stu.parentPhone})
-                        </p>
-                        <p className="mt-1 text-[11px] font-medium text-slate-500 tabular-nums">
-                          {formatMonthLabel(selectedDate.slice(0, 7) || currentMonthKey)}:{" "}
-                          <span className="font-semibold text-emerald-700">
-                            {monthStats.attended} attended
-                          </span>{" "}
-                          •{" "}
-                          <span className="font-semibold text-rose-600">
-                            {monthStats.absent} absent
-                          </span>{" "}
-                          ({monthStats.total} classes
-                          {monthStats.percentage !== null ? ` • ${monthStats.percentage}%` : ""})
-                          {overallStats.percentage !== null
-                            ? ` • From 1st class: ${overallStats.percentage}% (${overallStats.attended}/${overallStats.total})`
-                            : ""}
-                        </p>
-                        {!isPresent && sentLog && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveModalIndex(0);
-                              setAlertModalLogs([sentLog]);
-                            }}
-                            className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
-                          >
-                            <CheckCheck className="h-3.5 w-3.5 text-emerald-600" />
-                            WhatsApp Message Sent • View Alert
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5 sm:w-64">
-                      <button
-                        type="button"
-                        onClick={() => toggleStudent(stu.id, "Present")}
-                        className={`flex items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-semibold transition-all ${
-                          isPresent
-                            ? "bg-emerald-600 text-white shadow-sm"
-                            : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <Check className="h-4 w-4" />
-                        Present
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleStudent(stu.id, "Absent")}
-                        className={`flex items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-semibold transition-all ${
-                          !isPresent
-                            ? "bg-rose-600 text-white shadow-sm"
-                            : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <X className="h-4 w-4" />
-                        Absent
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-
-              <div className="flex flex-col gap-4 rounded-2xl border border-teal-200 bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm font-bold text-navy-900">
-                    {selectedBatch?.name} • {formatIndianDate(selectedDate)}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    {summary.presentCount} Present, {summary.absentCount} Absent out of {summary.total} students.
-                    {settings.autoSendAbsentAlerts && summary.absentCount > 0
-                      ? " WhatsApp absence alerts are sent when marked absent and summarized on submit."
-                      : ""}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setConfirmOpen(true)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
-                >
-                  <Send className="h-4 w-4" />
-                  Submit Attendance
-                </button>
-              </div>
-            </div>
-          )}
-
-          {submittedResults && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-soft">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2 text-emerald-800">
-                    <CheckCheck className="h-5 w-5" />
-                    <h3 className="text-base font-bold">Attendance Recorded Successfully</h3>
-                  </div>
-                  <p className="mt-1 text-xs text-emerald-700">
-                    {submittedResults.presentCount} Present • {submittedResults.absentCount} Absent
-                  </p>
-                </div>
-              </div>
-
-              {submittedResults.sentLogs.length > 0 ? (
-                <div className="mt-4 space-y-2.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
-                    Simulated WhatsApp Absence Notifications Sent ({submittedResults.sentLogs.length})
-                  </p>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {submittedResults.sentLogs.map((log, idx) => (
-                      <div
-                        key={log.id}
-                        className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200/80 bg-white p-3.5"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <MessageSquare className="h-4 w-4 text-emerald-600" />
-                            <p className="text-sm font-semibold text-navy-900">
-                              {log.parentName} (+91 {log.parentPhone})
-                            </p>
-                          </div>
-                          <p className="mt-1 line-clamp-2 text-xs text-slate-600">{log.content}</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <a
-                            href={buildWhatsAppDeepLink(log.parentPhone, log.content)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                          >
-                            WhatsApp
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveModalIndex(idx);
-                              setAlertModalLogs(submittedResults.sentLogs);
-                            }}
-                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                          >
-                            Preview
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-3 text-xs text-emerald-800">
-                  100% attendance today! No absence alerts were required.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      ) : activeTab === "monthly" ? (
-        <AttendancePercentageBoard />
-      ) : (
+      {activeTab === "mark" && (
         <div className="space-y-4">
-          <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-4">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-              <input
-                value={historySearch}
-                onChange={(e) => setHistorySearch(e.target.value)}
-                placeholder="Search student..."
-                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-teal-500"
-              />
-            </div>
-
+          <div className="flex flex-wrap gap-3">
             <select
-              value={historyBatch}
-              onChange={(e) => setHistoryBatch(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500"
+              value={selectedBatchId}
+              onChange={(e) => setSelectedBatchId(e.target.value)}
+              className="rounded-lg border px-3 py-2"
             >
-              <option value="all">All Batches</option>
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name}
+                  {formatBatchLabel(b)}
                 </option>
               ))}
             </select>
-
             <input
               type="date"
-              value={historyDate}
-              onChange={(e) => setHistoryDate(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="rounded-lg border px-3 py-2"
             />
-
-            <select
-              value={historyStatus}
-              onChange={(e) => setHistoryStatus(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500"
-            >
-              <option value="all">All Statuses</option>
-              <option value="Present">Present</option>
-              <option value="Absent">Absent</option>
-            </select>
+            <button onClick={markAllPresent} className="rounded-lg bg-green-600 px-4 py-2 text-white">
+              <CheckCheck className="mr-1 inline h-4 w-4" /> All Present
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-xl bg-slate-100 p-4 text-center">
+              <p className="text-2xl font-bold">{summary.total}</p>
+              <p className="text-xs">Total</p>
+            </div>
+            <div className="rounded-xl bg-green-100 p-4 text-center">
+              <p className="text-2xl font-bold">{summary.presentCount}</p>
+              <p className="text-xs">Present</p>
+            </div>
+            <div className="rounded-xl bg-red-100 p-4 text-center">
+              <p className="text-2xl font-bold">{summary.absentCount}</p>
+              <p className="text-xs">Absent</p>
+            </div>
           </div>
 
-          {filteredHistory.length === 0 ? (
-            <EmptyState
-              icon={UserX}
-              title="No attendance records found"
-              description="Try clearing your date or batch filters to view earlier attendance records."
-              action={
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHistoryBatch("all");
-                    setHistoryDate("");
-                    setHistoryStatus("all");
-                    setHistorySearch("");
-                  }}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-50"
+                    <div className="space-y-2">
+            {batchStudents.length === 0 && (
+              <p className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">
+                Is batch me koi student nahi hai.
+              </p>
+            )}
+            {batchStudents.map((stu) => {
+              const isPresent = statuses[stu.id] !== "Absent";
+              const stats = computeStudentAttendanceStats(stu.id, attendance);
+              return (
+                <div
+                  key={stu.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border p-3"
                 >
-                  Clear Filters
-                </button>
-              }
-            />
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3.5">Date</th>
-                      <th className="px-5 py-3.5">Student</th>
-                      <th className="px-5 py-3.5">Batch</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5">Marked At</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredHistory.slice(0, 40).map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/70">
-                        <td className="px-5 py-3.5 font-medium text-navy-900 whitespace-nowrap">
-                          {formatIndianDate(item.date)}
-                        </td>
-                        <td className="px-5 py-3.5 font-semibold text-navy-900">
-                          {item.student?.name ?? "Unknown"}
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-600">{item.batch?.name ?? "—"}</td>
-                        <td className="px-5 py-3.5">
-                          <StatusBadge
-                            label={item.status}
-                            tone={item.status === "Present" ? "emerald" : "rose"}
-                          />
-                        </td>
-                        <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                          {formatIndianDateTime(item.markedAt)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">
+                      {getInitials(stu.name)}
+                    </div>
+                    <div>
+                      <p className="font-medium">{stu.name}</p>
+                      <p className="text-xs text-slate-500">
+                        {stats.percentage}% attendance
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => toggleStudent(stu.id, "Present")}
+                      className={`rounded-lg px-3 py-2 text-sm font-medium ${isPresent ? "bg-green-600 text-white" : "bg-slate-100"}`}
+                    >
+                      <UserCheck className="mr-1 inline h-4 w-4" /> Present
+                    </button>
+                    <button
+                      onClick={() => toggleStudent(stu.id, "Absent")}
+                      className={`rounded-lg px-3 py-2 text-sm font-medium ${!isPresent ? "bg-red-600 text-white" : "bg-slate-100"}`}
+                    >
+                      <UserX className="mr-1 inline h-4 w-4" /> Absent
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={() => setConfirmOpen(true)}
+            disabled={batchStudents.length === 0}
+            className="w-full rounded-xl bg-blue-600 py-3 font-medium text-white disabled:opacity-50"
+          >
+            <Send className="mr-1 inline h-4 w-4" /> Submit Attendance
+          </button>
+
+          {submittedResults && (
+            <div className="rounded-xl bg-green-50 p-4 text-sm">
+              <CheckCircle2 className="mr-1 inline h-4 w-4 text-green-600" />
+              Submitted: {submittedResults.presentCount} Present,{" "}
+              {submittedResults.absentCount} Absent.{" "}
+              {submittedResults.sentLogs.length} WhatsApp alert(s) sent.
             </div>
           )}
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={handleConfirmSubmit}
-        title="Confirm Attendance Submission"
-        message={`Submit attendance for ${selectedBatch?.name ?? "batch"} on ${formatIndianDate(
-          selectedDate
-        )}?`}
-        confirmLabel="Submit & Notify"
-      >
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1.5">
-          <p className="font-semibold text-navy-900">
-            Present: {summary.presentCount} • Absent: {summary.absentCount}
-          </p>
-          {summary.absentList.length > 0 ? (
-            <p className="text-slate-600">
-              Absent students (WhatsApp alerts sent/confirmed):{" "}
-              <span className="font-semibold text-rose-700">
-                {summary.absentList.map((s) => s.name).join(", ")}
-              </span>
-            </p>
-          ) : (
-            <p className="text-emerald-700">All students are marked Present.</p>
-          )}
+      {activeTab === "monthly" && (
+        <div className="space-y-4">
+          <AttendanceExcel />
         </div>
-      </ConfirmDialog>
+      )}
 
-      <Modal
-        open={activeAlertLog !== null}
-        onClose={() => setAlertModalLogs([])}
-        title={
-          alertModalLogs.length > 1
-            ? `WhatsApp Alerts Sent (${alertModalLogs.length})`
-            : "WhatsApp Message Sent!"
-        }
-        description="Official absence notification delivered to the parent's WhatsApp."
-        size="lg"
-      >
-        {activeAlertLog && (
-          <div className="space-y-5">
-            <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
-                  <CheckCircle2 className="h-7 w-7" />
-                </div>
+            {activeTab === "history" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-3">
+            <div className="relative">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                placeholder="Student search karo"
+                className="rounded-lg border py-2 pl-8 pr-3"
+              />
+            </div>
+            <select
+              value={historyBatch}
+              onChange={(e) => setHistoryBatch(e.target.value)}
+              className="rounded-lg border px-3 py-2"
+            >
+              <option value="all">All Batches</option>
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {formatBatchLabel(b)}
+                </option>
+              ))}
+            </select>
+            <input
+              type="date"
+              value={historyDate}
+              onChange={(e) => setHistoryDate(e.target.value)}
+              className="rounded-lg border px-3 py-2"
+            />
+            <select
+              value={historyStatus}
+              onChange={(e) => setHistoryStatus(e.target.value)}
+              className="rounded-lg border px-3 py-2"
+            >
+              <option value="all">All Status</option>
+              <option value="Present">Present</option>
+              <option value="Absent">Absent</option>
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            {historyRows.length === 0 && (
+              <p className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">
+                Koi record nahi mila.
+              </p>
+            )}
+            {historyRows.map((r) => (
+              <div
+                key={r.id}
+                className="flex items-center justify-between rounded-xl border p-3"
+              >
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="text-lg font-bold text-emerald-950">Message Sent!</h4>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
-                      <CheckCheck className="h-3.5 w-3.5" />
-                      {activeAlertLog.status}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-sm text-emerald-800">
-                    Sent to{" "}
-                    <span className="font-semibold">
-                      {activeAlertLog.parentName} (+91 {activeAlertLog.parentPhone})
-                    </span>
-                    {activeAlertStudent ? ` for ${activeAlertStudent.name}` : ""}
+                  <p className="font-medium">{r.student?.name ?? "Student"}</p>
+                  <p className="text-xs text-slate-500">
+                    {r.batch ? formatBatchLabel(r.batch) : ""} •{" "}
+                    {formatIndianDate(r.date)}
                   </p>
                 </div>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${r.status === "Present" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}
+                >
+                  {r.status === "Present" ? (
+                    <Check className="mr-1 inline h-3 w-3" />
+                  ) : (
+                    <X className="mr-1 inline h-3 w-3" />
+                  )}
+                  {r.status}
+                </span>
               </div>
-            </div>
+            ))}
+          </div>
+        </div>
+      )}
 
-            {alertModalLogs.length > 1 && (
-              <div className="flex flex-wrap gap-2">
-                {alertModalLogs.map((log, idx) => {
-                  const stu = students.find((s) => s.id === log.studentId);
-                  const isActive = idx === activeModalIndex;
-                  return (
-                    <button
-                      key={log.id}
-                      type="button"
-                      onClick={() => setActiveModalIndex(idx)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        isActive
-                          ? "bg-teal-600 text-white"
-                          : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      <CheckCheck className="h-3.5 w-3.5" />
-                      {stu?.name ?? log.parentName}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="grid items-center gap-6 md:grid-cols-12">
-              <div className="space-y-4 md:col-span-6">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 text-sm">
-                  <div>
-                    <p className="text-xs font-medium text-slate-500">Student Marked Absent</p>
-                    <p className="font-bold text-navy-900">
-                      {activeAlertStudent?.name ?? "Student"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-slate-500">Parent WhatsApp</p>
-                    <p className="font-semibold text-navy-900">
-                      {activeAlertLog.parentName} • +91 {activeAlertLog.parentPhone}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-slate-500">Batch & Date</p>
-                    <p className="font-medium text-slate-700">
-                      {selectedBatch?.name ?? "Class"} • {formatIndianDate(selectedDate)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-slate-500">Message Preview</p>
-                    <p className="mt-1 whitespace-pre-line rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-700">
-                      {activeAlertLog.content}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <a
-                    href={buildWhatsAppDeepLink(activeAlertLog.parentPhone, activeAlertLog.content)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
-                  >
-                    Open in WhatsApp
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setAlertModalLogs([])}
-                    className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-700"
-                  >
-                    Done
-                  </button>
-                  <Link
-                    href="/dashboard/whatsapp"
-                    onClick={() => setAlertModalLogs([])}
-                    className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-navy-900 hover:bg-slate-50"
-                  >
-                    Logs
-                  </Link>
-                </div>
-              </div>
-
-              <div className="md:col-span-6">
-                <WhatsAppPhonePreview
-                  instituteName={settings.instituteName}
-                  recipientLabel={`${activeAlertLog.parentName} (+91 ${activeAlertLog.parentPhone})`}
-                  message={activeAlertLog.content}
-                  timeLabel={new Date(activeAlertLog.timestamp).toLocaleTimeString("en-IN", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    hour12: true,
-                  })}
-                />
-              </div>
+      {confirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <h2 className="text-lg font-bold">Attendance submit karein?</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {selectedBatch ? formatBatchLabel(selectedBatch) : ""} •{" "}
+              {formatIndianDate(selectedDate)}
+              <br />
+              {summary.presentCount} Present, {summary.absentCount} Absent
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                onClick={() => setConfirmOpen(false)}
+                className="flex-1 rounded-lg bg-slate-100 py-2 font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmSubmit}
+                className="flex-1 rounded-lg bg-blue-600 py-2 font-medium text-white"
+              >
+                Submit
+              </button>
             </div>
           </div>
-        )}
-      </Modal>
+        </div>
+      )}
+
+      {alertModalLogs.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold">
+                <MessageSquare className="mr-1 inline h-4 w-4 text-green-600" />
+                WhatsApp Alert
+              </h2>
+              <button onClick={() => setAlertModalLogs([])}>
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mt-3 whitespace-pre-wrap rounded-xl bg-green-50 p-3 text-sm">
+              {(alertModalLogs[activeModalIndex] as any)?.message ?? "Message sent"}
+            </p>
+            <p className="mt-2 text-xs text-slate-500">
+              {formatIndianDateTime(
+                (alertModalLogs[activeModalIndex] as any)?.createdAt ??
+                  new Date().toISOString()
+              )}
+            </p>
+            {alertModalLogs.length > 1 && (
+              <button
+                onClick={() =>
+                  setActiveModalIndex(
+                    (activeModalIndex + 1) % alertModalLogs.length
+                  )
+                }
+                className="mt-3 w-full rounded-lg bg-slate-100 py-2 text-sm font-medium"
+              >
+                Next ({activeModalIndex + 1}/{alertModalLogs.length})
+              </button>
+            )}
+            <Link
+              href="/dashboard/whatsapp"
+              className="mt-3 block text-center text-sm text-blue-600"
+            >
+              WhatsApp logs dekho <ExternalLink className="inline h-3 w-3" />
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -43,7 +43,9 @@ interface StudentFormValues {
   parentPhone: string;
   batchId: string;
   monthlyFee: number;
+  feeType: "monthly" | "yearly";
   billingDate: number;
+  billingMonth: number;
   autoPayStatus: AutoPayStatus;
   paymentStatus: PaymentStatus;
 }
