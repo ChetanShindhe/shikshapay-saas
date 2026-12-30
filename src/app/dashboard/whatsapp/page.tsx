@@ -271,6 +271,7 @@ export default function WhatsAppNotificationsPage() {
           >
             <option value="all">All Message Types</option>
             <option value="Student Absent Alert">Student Absent Alert</option>
+            <option value="Internal Marks Report">Internal Marks Report</option>
             <option value="Fee Reminder">Fee Reminder</option>
             <option value="Payment Confirmation">Payment Confirmation</option>
             <option value="AutoPay Mandate Link">AutoPay Mandate Link</option>

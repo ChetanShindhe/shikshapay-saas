@@ -20,15 +20,20 @@ export async function POST(req: NextRequest) {
       password?: string;
       instituteName?: string;
       city?: string;
+      role?: string;
+      collegeCode?: string;
     };
 
+    const requestedRole = body.role === "principal" ? "principal" : "teacher";
     const name = body.name?.trim();
     const username = body.username?.trim().toLowerCase() ?? "";
     const email = body.email?.trim().toLowerCase() || "";
     const phone = body.phone?.trim() || "";
     const password = body.password ?? "";
-    const instituteName = body.instituteName?.trim() || `${name ?? "Tutor"} Classes`;
+    const instituteName = body.instituteName?.trim() || `${name ?? "College"} Institute`;
     const city = body.city?.trim() || "";
+    const rawCollegeCode =
+      typeof body.collegeCode === "string" ? body.collegeCode.trim().toUpperCase() : "";
 
     if (!name || username.length < 3 || password.length < 6) {
       return NextResponse.json(
@@ -67,6 +72,10 @@ export async function POST(req: NextRequest) {
 
     const id = `user-${Date.now()}`;
     const passwordHash = await bcrypt.hash(password, 10);
+    const collegeCode =
+      requestedRole === "principal"
+        ? rawCollegeCode || `COL-${Math.floor(1000 + Math.random() * 9000)}`
+        : rawCollegeCode;
 
     await UserModel.create({
       id,
@@ -75,26 +84,29 @@ export async function POST(req: NextRequest) {
       ...(email ? { email } : {}),
       phone,
       passwordHash,
-      role: "teacher",
+      role: requestedRole,
       instituteName,
-      status: "Trial",
+      collegeCode,
+      status: requestedRole === "principal" ? "Active" : "Trial",
     });
 
-    await AdminTeacherModel.create({
-      id: `t-${Date.now()}`,
-      ownerId: id,
-      username,
-      name,
-      instituteName,
-      city,
-      phone,
-      email,
-      planId: "starter",
-      studentsCount: 0,
-      monthlyCollection: 0,
-      status: "Trial",
-      joinedDate: getTodayISO(),
-    });
+    if (requestedRole === "teacher") {
+      await AdminTeacherModel.create({
+        id: `t-${Date.now()}`,
+        ownerId: id,
+        username,
+        name,
+        instituteName,
+        city,
+        phone,
+        email,
+        planId: "starter",
+        studentsCount: 0,
+        monthlyCollection: 0,
+        status: "Trial",
+        joinedDate: getTodayISO(),
+      });
+    }
 
     const user: AuthUser = {
       id,
@@ -102,8 +114,10 @@ export async function POST(req: NextRequest) {
       name,
       email,
       phone,
-      role: "teacher",
+      role: requestedRole,
       instituteName,
+      city,
+      collegeCode,
     };
 
     const res = NextResponse.json({ user }, { status: 201 });

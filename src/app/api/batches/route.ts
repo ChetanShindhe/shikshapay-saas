@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
       timing,
       teacherName,
       defaultFee: Number(body.defaultFee ?? 2500),
+      semester: body.semester?.trim() || "",
       days:
         Array.isArray(body.days) && body.days.length > 0
           ? body.days

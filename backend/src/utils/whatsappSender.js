@@ -6,6 +6,7 @@ const TEMPLATE_ENV_KEYS = {
   "Fee Reminder": "WHATSAPP_TEMPLATE_REMINDER",
   "Payment Confirmation": "WHATSAPP_TEMPLATE_PAYMENT",
   "AutoPay Mandate Link": "WHATSAPP_TEMPLATE_AUTOPAY",
+  "Internal Marks Report": "WHATSAPP_TEMPLATE_MARKS",
 };
 
 export function buildPaymentReceiptMessage({ student, payment, settings, payerUpi }) {
@@ -68,6 +69,49 @@ export function buildSubscriptionReceiptMessage({
   }
 
   lines.push(``, `Thank you for choosing ShikshaPay!`);
+  return lines.join("\n");
+}
+
+export function buildInternalMarksMessage({
+  parentName,
+  studentName,
+  batchName,
+  semester,
+  examName,
+  subject,
+  obtainedMarks,
+  maxMarks,
+  passingMarks,
+  absent,
+  examDate,
+  teacherName,
+  instituteName,
+}) {
+  const dateLabel = formatIndianDate(examDate);
+  const scoreLine = absent
+    ? "ABSENT"
+    : `${obtainedMarks ?? 0} / ${maxMarks} (${Math.round(((obtainedMarks ?? 0) / Math.max(1, maxMarks)) * 100)}%)`;
+  const resultLabel = absent
+    ? "Absent"
+    : Number(obtainedMarks ?? 0) >= Number(passingMarks ?? 0)
+      ? "Pass"
+      : "Needs Improvement";
+
+  const lines = [
+    `*Internal Marks Report — ${instituteName || "ShikshaPay College"}*`,
+    `Namaste ${parentName || "Parent"} ji,`,
+    `${examName} (${subject}) has been completed. Here are ${studentName}'s internal marks:`,
+    ``,
+    `• Class / Batch: ${batchName}`,
+    ...(semester && String(semester).trim() ? [`• Semester: ${String(semester).trim()}`] : []),
+    `• Subject: ${subject}`,
+    `• Marks Obtained: ${scoreLine}`,
+    `• Status: ${resultLabel}`,
+    `• Exam Date: ${dateLabel}`,
+    ``,
+    `Regards, ${teacherName || "Faculty"} — ${instituteName || "College"}`,
+  ];
+
   return lines.join("\n");
 }
 

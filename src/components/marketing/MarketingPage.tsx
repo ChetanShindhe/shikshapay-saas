@@ -797,6 +797,7 @@ export function MarketingPage() {
                 <li><Link href="/admin" className="hover:text-teal-400">Super Admin Panel</Link></li>
               )}
               <li><Link href="/login" className="hover:text-teal-400">Teacher Login</Link></li>
+              <li><Link href="/principal-login" className="hover:text-teal-400">College Principal Portal</Link></li>
               <li><Link href="/creator-login" className="hover:text-teal-400">App Creator Login</Link></li>
             </ul>
           </div>

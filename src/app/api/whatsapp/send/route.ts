@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
         "en-IN"
       )} for ${student.name} has been confirmed at ${settings.instituteName}.`,
       "AutoPay Mandate Link": `Namaste ${student.parentName} ji, please approve your UPI AutoPay mandate for ${student.name} using your Parent Portal link.`,
+      "Internal Marks Report": `Namaste ${student.parentName} ji, internal exam marks for ${student.name} (${batch?.name ?? "class"}) have been published by ${settings.instituteName}.`,
     };
 
     const log: WhatsAppLog = {

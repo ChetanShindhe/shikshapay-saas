@@ -101,10 +101,30 @@ export function getBatchYear(
   return batch?.academicYear?.trim() || fallbackYear?.trim() || String(new Date().getFullYear());
 }
 
+export const SEMESTER_OPTIONS = [
+  "1st Sem",
+  "2nd Sem",
+  "3rd Sem",
+  "4th Sem",
+  "5th Sem",
+  "6th Sem",
+] as const;
+
+export const INTERNAL_EXAM_OPTIONS = [
+  "1st Internal",
+  "2nd Internal",
+  "3rd Internal",
+  "4th Internal",
+  "5th Internal",
+] as const;
+
+export const EXTRA_EXAM_OPTIONS = ["Lab Internal", "Model Exam"] as const;
+
 export function formatBatchLabel(
-  batch: { name: string; academicYear?: string },
+  batch: { name: string; academicYear?: string; semester?: string },
   fallbackYear?: string
 ): string {
   const year = getBatchYear(batch, fallbackYear);
-  return batch.name.includes(`(${year})`) ? batch.name : `${batch.name} (${year})`;
+  const base = batch.semester?.trim() ? `${batch.name} • ${batch.semester.trim()}` : batch.name;
+  return base.includes(`(${year})`) ? base : `${base} (${year})`;
 }

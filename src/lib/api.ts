@@ -1,10 +1,58 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ?? "";
 
+export function getApiUrl(url: string): string {
+  return url.startsWith("http") ? url : `${API_BASE}${url}`;
+}
+
+export async function downloadPdfFromApi(
+  url: string,
+  fallbackFilename: string
+): Promise<string> {
+  const target = getApiUrl(url);
+  const res = await fetch(target, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    let msg = `Could not download PDF (${res.status})`;
+    const text = await res.text().catch(() => "");
+    if (text) {
+      try {
+        const parsed = JSON.parse(text) as { error?: string };
+        if (typeof parsed.error === "string" && parsed.error.trim()) {
+          msg = parsed.error;
+        }
+      } catch {
+        msg = text.slice(0, 140);
+      }
+    }
+    throw new Error(msg);
+  }
+
+  const disposition = res.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1]?.trim() || fallbackFilename;
+
+  const blob = await res.blob();
+  const pdfBlob = new Blob([blob], { type: "application/pdf" });
+  const blobUrl = URL.createObjectURL(pdfBlob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = filename;
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  return filename;
+}
+
 export async function apiFetch<T>(
   url: string,
   options?: RequestInit
 ): Promise<T> {
-  const target = url.startsWith("http") ? url : `${API_BASE}${url}`;
+  const target = getApiUrl(url);
 
   let res: Response;
   try {

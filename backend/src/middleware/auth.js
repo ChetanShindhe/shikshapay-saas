@@ -19,6 +19,8 @@ export async function signAuthToken(user) {
     phone: user.phone ?? "",
     role: user.role,
     instituteName: user.instituteName ?? "",
+    city: user.city ?? "",
+    collegeCode: user.collegeCode ?? "",
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
@@ -33,7 +35,7 @@ export async function verifyAuthToken(token) {
     if (
       typeof payload.id !== "string" ||
       typeof payload.name !== "string" ||
-      (payload.role !== "teacher" && payload.role !== "admin")
+      (payload.role !== "teacher" && payload.role !== "admin" && payload.role !== "principal")
     ) {
       return null;
     }
@@ -45,6 +47,8 @@ export async function verifyAuthToken(token) {
       phone: typeof payload.phone === "string" ? payload.phone : "",
       role: payload.role,
       instituteName: typeof payload.instituteName === "string" ? payload.instituteName : undefined,
+      city: typeof payload.city === "string" ? payload.city : undefined,
+      collegeCode: typeof payload.collegeCode === "string" ? payload.collegeCode : undefined,
     };
   } catch {
     return null;

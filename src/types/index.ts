@@ -18,7 +18,8 @@ export type WhatsAppMessageType =
   | "Student Absent Alert"
   | "Fee Reminder"
   | "Payment Confirmation"
-  | "AutoPay Mandate Link";
+  | "AutoPay Mandate Link"
+  | "Internal Marks Report";
 
 export type WhatsAppDeliveryStatus = "Sent" | "Delivered" | "Read" | "Failed";
 
@@ -32,6 +33,7 @@ export interface Batch {
   defaultFee: number;
   days?: Weekday[];
   academicYear?: string;
+  semester?: string;
   createdAt: string;
 }
 
@@ -120,6 +122,7 @@ export interface TeacherSettings {
   instituteName: string;
   instituteCity: string;
   instituteAddress: string;
+  collegeCode?: string;
   upiId: string;
   upiNumber?: string;
   phonepeQrUrl?: string;
@@ -207,7 +210,7 @@ export interface AdminPlatformSettings {
   autoApproveNewInstitutes: boolean;
 }
 
-export type UserRole = "teacher" | "admin";
+export type UserRole = "teacher" | "admin" | "principal";
 
 export interface AuthUser {
   id: string;
@@ -217,4 +220,108 @@ export interface AuthUser {
   phone: string;
   role: UserRole;
   instituteName?: string;
+  city?: string;
+  collegeCode?: string;
+}
+
+export interface InternalMarkEntry {
+  studentId: string;
+  studentName: string;
+  parentName: string;
+  parentPhone: string;
+  obtainedMarks: number | null;
+  absent: boolean;
+  remarks?: string;
+}
+
+export interface InternalExam {
+  id: string;
+  ownerId?: string;
+  teacherName: string;
+  instituteName: string;
+  batchId: string;
+  batchName: string;
+  academicYear?: string;
+  semester?: string;
+  examName: string;
+  subject: string;
+  maxMarks: number;
+  passingMarks: number;
+  examDate: string;
+  status: "Draft" | "Completed";
+  publishedAt?: string;
+  notifiedCount: number;
+  pdfSentToPrincipal?: boolean;
+  pdfSentAt?: string;
+  pdfReportNo?: string;
+  marks: InternalMarkEntry[];
+}
+
+export interface PrincipalTeacherSummary {
+  id: string;
+  username: string;
+  name: string;
+  instituteName: string;
+  city: string;
+  phone: string;
+  email: string;
+  collegeCode: string;
+  status: string;
+  classCount: number;
+  studentCount: number;
+  examCount: number;
+}
+
+export interface PrincipalStudentAttendanceRow {
+  studentId: string;
+  studentName: string;
+  parentName: string;
+  parentPhone: string;
+  attended: number;
+  absent: number;
+  total: number;
+  percentage: number | null;
+}
+
+export interface PrincipalClassAttendanceRow {
+  batchId: string;
+  batchName: string;
+  subject: string;
+  grade: string;
+  timing: string;
+  academicYear: string;
+  semester?: string;
+  teacherId: string;
+  teacherName: string;
+  totalStudents: number;
+  sessionsCount: number;
+  presentCount: number;
+  absentCount: number;
+  percentage: number | null;
+  students: PrincipalStudentAttendanceRow[];
+  recentDates: {
+    date: string;
+    presentCount: number;
+    absentCount: number;
+  }[];
+}
+
+export interface PrincipalPortalData {
+  college: {
+    name: string;
+    code: string;
+    city: string;
+    principalName: string;
+  };
+  teachers: PrincipalTeacherSummary[];
+  internalExams: InternalExam[];
+  classAttendance: PrincipalClassAttendanceRow[];
+  summary: {
+    teacherCount: number;
+    classCount: number;
+    studentCount: number;
+    completedExamsCount: number;
+    totalExamsCount: number;
+    overallAttendancePct: number | null;
+  };
 }

@@ -11,6 +11,7 @@ export interface UserDoc {
   passwordHash: string;
   role: UserRole;
   instituteName?: string;
+  collegeCode?: string;
   status: "Active" | "Trial" | "Suspended";
 }
 
@@ -22,8 +23,9 @@ const userSchema = new Schema<UserDoc>(
     email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
     phone: { type: String, trim: true, default: "" },
     passwordHash: { type: String, required: true },
-    role: { type: String, enum: ["teacher", "admin"], required: true, default: "teacher" },
+    role: { type: String, enum: ["teacher", "admin", "principal"], required: true, default: "teacher" },
     instituteName: { type: String, trim: true },
+    collegeCode: { type: String, trim: true, uppercase: true, default: "" },
     status: { type: String, enum: ["Active", "Trial", "Suspended"], default: "Active" },
   },
   { ...CLEAN_SCHEMA_OPTIONS, timestamps: true }

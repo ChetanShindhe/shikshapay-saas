@@ -15,6 +15,7 @@ const whatsappLogSchema = new Schema(
         "Fee Reminder",
         "Payment Confirmation",
         "AutoPay Mandate Link",
+        "Internal Marks Report",
       ],
       required: true,
     },

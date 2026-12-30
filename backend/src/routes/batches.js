@@ -69,6 +69,7 @@ router.post(
       defaultFee: Number(body.defaultFee ?? 2500),
       days: sanitizeDays(body.days),
       academicYear,
+      semester: typeof body.semester === "string" ? body.semester.trim() : "",
       createdAt: getTodayISO(),
     };
 
@@ -88,6 +89,9 @@ router.patch(
     delete patch.ownerId;
     if (patch.days !== undefined) {
       patch.days = sanitizeDays(patch.days);
+    }
+    if (patch.semester !== undefined) {
+      patch.semester = typeof patch.semester === "string" ? patch.semester.trim() : "";
     }
 
     const updated = await BatchModel.findOneAndUpdate(

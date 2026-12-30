@@ -49,6 +49,16 @@ router.post(
     if (expectedRole === "admin" && userDoc.role !== "admin") {
       return res.status(403).json({ error: "This account does not have Super Admin privileges." });
     }
+    if (expectedRole === "principal" && userDoc.role !== "principal") {
+      return res
+        .status(403)
+        .json({ error: "This account does not have College Principal privileges." });
+    }
+    if (expectedRole === "teacher" && userDoc.role === "principal") {
+      return res.status(403).json({
+        error: "This is a College Principal account. Please sign in on the Principal Portal login page.",
+      });
+    }
 
     const user = {
       id: userDoc.id,
@@ -59,6 +69,7 @@ router.post(
       role: userDoc.role,
       instituteName: userDoc.instituteName,
       city: userDoc.city || "",
+      collegeCode: userDoc.collegeCode || "",
     };
 
     const token = await signAuthToken(user);
@@ -72,13 +83,16 @@ router.post(
   asyncHandler(async (req, res) => {
     await ensureDatabaseSeeded();
 
+    const requestedRole = req.body?.role === "principal" ? "principal" : "teacher";
     const name = req.body?.name?.trim();
     const username = req.body?.username?.trim().toLowerCase() ?? "";
     const email = req.body?.email?.trim().toLowerCase() || "";
     const phone = req.body?.phone?.trim() || "";
     const password = req.body?.password ?? "";
-    const instituteName = req.body?.instituteName?.trim() || `${name ?? "Tutor"} Classes`;
+    const instituteName = req.body?.instituteName?.trim() || `${name ?? "College"} Institute`;
     const city = req.body?.city?.trim() || "";
+    const rawCollegeCode =
+      typeof req.body?.collegeCode === "string" ? req.body.collegeCode.trim().toUpperCase() : "";
 
     if (!name || username.length < 3 || password.length < 6) {
       return res.status(400).json({
@@ -108,6 +122,10 @@ router.post(
 
     const id = `user-${Date.now()}`;
     const passwordHash = await bcrypt.hash(password, 10);
+    const collegeCode =
+      requestedRole === "principal"
+        ? rawCollegeCode || `COL-${Math.floor(1000 + Math.random() * 9000)}`
+        : rawCollegeCode;
 
     await UserModel.create({
       id,
@@ -116,29 +134,42 @@ router.post(
       ...(email ? { email } : {}),
       phone,
       passwordHash,
-      role: "teacher",
+      role: requestedRole,
       instituteName,
       city,
-      status: "Trial",
+      collegeCode,
+      status: requestedRole === "principal" ? "Active" : "Trial",
     });
 
-    await AdminTeacherModel.create({
-      id: `t-${Date.now()}`,
-      ownerId: id,
+    if (requestedRole === "teacher") {
+      await AdminTeacherModel.create({
+        id: `t-${Date.now()}`,
+        ownerId: id,
+        username,
+        name,
+        instituteName,
+        city,
+        phone,
+        email,
+        planId: "starter",
+        studentsCount: 0,
+        monthlyCollection: 0,
+        status: "Trial",
+        joinedDate: getTodayISO(),
+      });
+    }
+
+    const user = {
+      id,
       username,
       name,
+      email,
+      phone,
+      role: requestedRole,
       instituteName,
       city,
-      phone,
-      email,
-      planId: "starter",
-      studentsCount: 0,
-      monthlyCollection: 0,
-      status: "Trial",
-      joinedDate: getTodayISO(),
-    });
-
-    const user = { id, username, name, email, phone, role: "teacher", instituteName, city };
+      collegeCode,
+    };
     clearSessionCookie(res);
     return res.status(201).json({ user });
   })

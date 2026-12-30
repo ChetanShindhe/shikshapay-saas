@@ -7,11 +7,13 @@ import {
   AdminTransactionModel,
   AttendanceModel,
   BatchModel,
+  InternalExamModel,
   MandateModel,
   PaymentModel,
   PlanModel,
   StudentModel,
   TimetableEntryModel,
+  UserModel,
   WhatsAppLogModel,
   stripMongoIds,
 } from "../models/index.js";
@@ -70,6 +72,7 @@ router.post(
         WhatsAppLogModel.deleteMany(ownerFilter),
         StudentModel.deleteMany(ownerFilter),
         BatchModel.deleteMany(ownerFilter),
+        InternalExamModel.deleteMany(ownerFilter),
       ]);
     }
     const state = await getFullWorkspaceState(req.user);
@@ -84,8 +87,34 @@ router.patch(
     await ensureDatabaseSeeded();
     const ownerId = getWorkspaceOwnerId(req.user);
     const current = await getTeacherSettings(req.user);
-    const next = { ...current, ...(req.body ?? {}) };
+    const rawCode = req.body?.collegeCode;
+    const normalizedCode =
+      typeof rawCode === "string"
+        ? rawCode.trim().toUpperCase()
+        : (current.collegeCode || "");
+    const next = {
+      ...current,
+      ...(req.body ?? {}),
+      collegeCode: normalizedCode,
+    };
     await setConfigData(getTeacherSettingsKey(ownerId), next);
+
+    if (ownerId) {
+      const userPatch = {};
+      if (next.instituteName) userPatch.instituteName = next.instituteName;
+      if (typeof next.collegeCode === "string") userPatch.collegeCode = next.collegeCode;
+      if (typeof next.instituteCity === "string") userPatch.city = next.instituteCity;
+      if (Object.keys(userPatch).length > 0) {
+        await UserModel.updateOne({ id: ownerId }, { $set: userPatch });
+        if (next.instituteName) {
+          await AdminTeacherModel.updateMany(
+            { ownerId },
+            { $set: { instituteName: next.instituteName, city: next.instituteCity || "" } }
+          );
+        }
+      }
+    }
+
     return res.json({ settings: next });
   })
 );
@@ -311,6 +340,7 @@ router.post(
         WhatsAppLogModel.deleteMany(ownerFilter),
         StudentModel.deleteMany(ownerFilter),
         BatchModel.deleteMany(ownerFilter),
+        InternalExamModel.deleteMany(ownerFilter),
       ]);
 
       if (keepScheduleTemplates && existingBatches.length > 0) {

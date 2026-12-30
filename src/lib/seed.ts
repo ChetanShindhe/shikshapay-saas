@@ -6,6 +6,7 @@ import {
   AppConfigModel,
   AttendanceModel,
   BatchModel,
+  InternalExamModel,
   MandateModel,
   PaymentModel,
   PlanModel,
@@ -24,9 +25,9 @@ async function ensureUserIndexes(): Promise<void> {
       await UserModel.collection.dropIndex("email_1");
     }
   } catch {
-   
+
   }
-  await UserModel.syncIndexes().catch(() => {});
+  await UserModel.syncIndexes().catch(() => { });
 }
 
 async function ensureAdminUserExists(): Promise<void> {
@@ -96,6 +97,7 @@ export async function resetDatabaseToSeed(): Promise<void> {
     UserModel.deleteMany({}),
     PlanModel.deleteMany({}),
     BatchModel.deleteMany({}),
+    InternalExamModel.deleteMany({}),
     StudentModel.deleteMany({}),
     AttendanceModel.deleteMany({}),
     PaymentModel.deleteMany({}),

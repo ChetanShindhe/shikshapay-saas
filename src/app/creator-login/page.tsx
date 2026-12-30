@@ -7,7 +7,9 @@ import { useForm } from "react-hook-form";
 import {
   AlertTriangle,
   ArrowRight,
+  Building2,
   Crown,
+  GraduationCap,
   Loader2,
   Lock,
   RefreshCw,
@@ -107,14 +109,11 @@ export default function AppCreatorLoginPage() {
         </div>
 
         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-7 shadow-elevated sm:p-8">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-purple-800">
               <Crown className="h-3.5 w-3.5" />
               App Creator Only
             </span>
-            <Link href="/login" className="text-xs font-semibold text-teal-700 hover:underline">
-              Teacher Login →
-            </Link>
           </div>
 
           <h1 className="mt-3 text-xl font-bold text-navy-900">App Creator Sign In</h1>
@@ -211,6 +210,22 @@ export default function AppCreatorLoginPage() {
           <ShieldCheck className="h-4 w-4 text-purple-400" />
           Restricted to App Creator / Super Admin account only
         </p>
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-teal-400/30 bg-teal-500/15 px-4 py-2.5 text-xs font-semibold text-teal-200 transition-colors hover:border-teal-400/50 hover:bg-teal-500/25"
+          >
+            <GraduationCap className="h-4 w-4 text-teal-300" />
+            Teacher Portal Login
+          </Link>
+          <Link
+            href="/principal-login"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-400/30 bg-indigo-500/15 px-4 py-2.5 text-xs font-semibold text-indigo-200 transition-colors hover:border-indigo-400/50 hover:bg-indigo-500/25"
+          >
+            <Building2 className="h-4 w-4 text-indigo-300" />
+            Principal Portal Login
+          </Link>
+        </div>
       </div>
     </div>
   );

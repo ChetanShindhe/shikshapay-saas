@@ -9,7 +9,7 @@ import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/StatCard";
 import { StatusBadge, getAutoPayTone } from "@/components/ui/StatusBadge";
 import { useApp } from "@/context/AppContext";
-import { formatBatchLabel, formatINR, getBatchYear } from "@/lib/format";
+import { SEMESTER_OPTIONS, formatBatchLabel, formatINR, getBatchYear } from "@/lib/format";
 import { ALL_WEEKDAYS, getBatchWeekdays } from "@/lib/timetable";
 import { Batch, Weekday } from "@/types";
 
@@ -21,6 +21,7 @@ interface BatchFormValues {
   teacherName: string;
   defaultFee: number;
   academicYear: string;
+  semester: string;
   days: Weekday[];
 }
 
@@ -33,6 +34,7 @@ export default function BatchesPage() {
   const [deletingBatch, setDeletingBatch] = useState<Batch | null>(null);
   const [rolloverOpen, setRolloverOpen] = useState(false);
   const [yearFilter, setYearFilter] = useState<string>("all");
+  const [semesterFilter, setSemesterFilter] = useState<string>("all");
 
   const activeYear = settings.academicYear || String(new Date().getFullYear());
   const nextYear = String((Number(activeYear) || new Date().getFullYear()) + 1);
@@ -52,10 +54,12 @@ export default function BatchesPage() {
     new Set(batches.map((b) => getBatchYear(b, activeYear)))
   ).sort((a, b) => b.localeCompare(a));
 
-  const visibleBatches =
-    yearFilter === "all"
-      ? batches
-      : batches.filter((b) => getBatchYear(b, activeYear) === yearFilter);
+  const visibleBatches = batches.filter((b) => {
+    const yearMatch = yearFilter === "all" || getBatchYear(b, activeYear) === yearFilter;
+    const semMatch =
+      semesterFilter === "all" || (b.semester ?? "").trim() === semesterFilter;
+    return yearMatch && semMatch;
+  });
 
   const {
     register,
@@ -67,6 +71,7 @@ export default function BatchesPage() {
   } = useForm<BatchFormValues>({
     defaultValues: {
       academicYear: activeYear,
+      semester: "",
       days: ["Mon", "Wed", "Fri", "Sat"],
     },
   });
@@ -90,6 +95,7 @@ export default function BatchesPage() {
       teacherName: settings.teacherName,
       defaultFee: 2500,
       academicYear: yearFilter !== "all" ? yearFilter : activeYear,
+      semester: semesterFilter !== "all" ? semesterFilter : "",
       days: ["Mon", "Wed", "Fri", "Sat"],
     });
     setModalOpen(true);
@@ -105,6 +111,7 @@ export default function BatchesPage() {
       teacherName: batch.teacherName,
       defaultFee: batch.defaultFee,
       academicYear: getBatchYear(batch, activeYear),
+      semester: batch.semester ?? "",
       days: getBatchWeekdays(batch),
     });
     setModalOpen(true);
@@ -172,36 +179,71 @@ export default function BatchesPage() {
       </div>
 
       {batches.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">Filter by Year:</span>
-          <button
-            type="button"
-            onClick={() => setYearFilter("all")}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-              yearFilter === "all"
-                ? "border-teal-600 bg-teal-600 text-white"
-                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
-          >
-            All Years ({batches.length})
-          </button>
-          {availableYears.map((yr) => {
-            const count = batches.filter((b) => getBatchYear(b, activeYear) === yr).length;
-            return (
-              <button
-                key={yr}
-                type="button"
-                onClick={() => setYearFilter(yr)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  yearFilter === yr
-                    ? "border-teal-600 bg-teal-600 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                {yr} ({count})
-              </button>
-            );
-          })}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">Filter by Year:</span>
+            <button
+              type="button"
+              onClick={() => setYearFilter("all")}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                yearFilter === "all"
+                  ? "border-teal-600 bg-teal-600 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              All Years ({batches.length})
+            </button>
+            {availableYears.map((yr) => {
+              const count = batches.filter((b) => getBatchYear(b, activeYear) === yr).length;
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => setYearFilter(yr)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    yearFilter === yr
+                      ? "border-teal-600 bg-teal-600 text-white"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {yr} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">Filter by Semester:</span>
+            <button
+              type="button"
+              onClick={() => setSemesterFilter("all")}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                semesterFilter === "all"
+                  ? "border-navy-900 bg-navy-900 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              All Semesters
+            </button>
+            {SEMESTER_OPTIONS.map((sem) => {
+              const count = batches.filter((b) => (b.semester ?? "").trim() === sem).length;
+              return (
+                <button
+                  key={sem}
+                  type="button"
+                  onClick={() => setSemesterFilter(sem)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    semesterFilter === sem
+                      ? "border-navy-900 bg-navy-900 text-white"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {sem}
+                  {count > 0 ? ` (${count})` : ""}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -234,6 +276,7 @@ export default function BatchesPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="inline-flex items-center rounded-lg bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-700">
+                        {batch.semester ? `${batch.semester} • ` : ""}
                         {batch.grade} • {batch.subject} • {batch.academicYear ?? activeYear}
                       </span>
                       <h2 className="mt-2 text-lg font-bold text-navy-900">{batch.name}</h2>
@@ -334,14 +377,31 @@ export default function BatchesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Class / Grade *</label>
+              <label className="block text-xs font-semibold text-slate-700">Class / Course *</label>
               <input
-                {...register("grade", { required: "Class/Grade is required" })}
-                placeholder="e.g. Class 10"
+                {...register("grade", { required: "Class/Course is required" })}
+                placeholder="e.g. BCA / BSc / Class 10"
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
               />
               {errors.grade && <p className="mt-1 text-xs text-rose-600">{errors.grade.message}</p>}
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Semester (1st Sem – 6th Sem)
+            </label>
+            <select
+              {...register("semester")}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500"
+            >
+              <option value="">Not Applicable / Coaching Class</option>
+              {SEMESTER_OPTIONS.map((sem) => (
+                <option key={sem} value={sem}>
+                  {sem}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

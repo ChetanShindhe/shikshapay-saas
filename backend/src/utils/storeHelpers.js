@@ -5,6 +5,7 @@ import {
   AppConfigModel,
   AttendanceModel,
   BatchModel,
+  InternalExamModel,
   MandateModel,
   PaymentModel,
   PlanModel,
@@ -47,6 +48,7 @@ export function buildDefaultTeacherSettings(user) {
     instituteName,
     instituteCity: user?.city || "",
     instituteAddress: "",
+    collegeCode: user?.collegeCode || "",
     upiId: "",
     upiNumber: "",
     phonepeQrUrl: "",
@@ -149,6 +151,7 @@ export async function getFullWorkspaceState(user) {
     payments,
     mandates,
     timetableEntries,
+    internalExams,
     whatsappLogs,
     dbPlans,
     settings,
@@ -163,6 +166,7 @@ export async function getFullWorkspaceState(user) {
     ownerId ? PaymentModel.find(ownerFilter).sort({ paymentDate: -1 }).lean() : Promise.resolve([]),
     ownerId ? MandateModel.find(ownerFilter).sort({ createdAt: 1 }).lean() : Promise.resolve([]),
     ownerId ? TimetableEntryModel.find(ownerFilter).sort({ createdAt: 1 }).lean() : Promise.resolve([]),
+    ownerId ? InternalExamModel.find(ownerFilter).sort({ examDate: -1, createdAt: -1 }).lean() : Promise.resolve([]),
     includeAdmin
       ? WhatsAppLogModel.find({}).sort({ timestamp: -1 }).lean()
       : ownerId
@@ -217,6 +221,7 @@ export async function getFullWorkspaceState(user) {
     payments: stripMongoIds(payments),
     mandates: stripMongoIds(mandates),
     timetableEntries: stripMongoIds(timetableEntries),
+    internalExams: stripMongoIds(internalExams),
     whatsappLogs: stripMongoIds(whatsappLogs),
     plans,
     settings,

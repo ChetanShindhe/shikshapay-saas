@@ -94,29 +94,43 @@ export function WorkspaceAuthGate({ requiredRole, children }: WorkspaceAuthGateP
           <h2 className="mt-4 text-xl font-bold text-navy-900">
             {requiredRole === "admin"
               ? "Restricted Super Admin Area"
-              : "Sign in to Teacher Workspace"}
+              : requiredRole === "principal"
+                ? "College Principal Portal"
+                : "Sign in to Teacher Workspace"}
           </h2>
           <p className="mt-1.5 text-sm text-slate-500">
             {requiredRole === "admin"
               ? "Only authorized Super Admin accounts can access this panel."
-              : "This workspace is backed by Node.js APIs and MongoDB Atlas with JWT authentication."}
+              : requiredRole === "principal"
+                ? "Sign in with your College Principal account to view teachers' internal marks and class-wise attendance."
+                : "This workspace is backed by Node.js APIs and MongoDB Atlas with JWT authentication."}
           </p>
 
           <div className="mt-6 space-y-3">
             <Link
-              href={requiredRole === "admin" ? "/creator-login" : "/login"}
+              href={
+                requiredRole === "admin"
+                  ? "/creator-login"
+                  : requiredRole === "principal"
+                    ? "/principal-login"
+                    : "/login"
+              }
               className={`block w-full rounded-xl px-4 py-2.5 text-sm font-semibold ${
                 requiredRole === "admin"
                   ? "bg-navy-900 text-white hover:bg-navy-800"
-                  : "bg-teal-600 text-white hover:bg-teal-700"
+                  : requiredRole === "principal"
+                    ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                    : "bg-teal-600 text-white hover:bg-teal-700"
               }`}
             >
               {requiredRole === "admin"
                 ? "Sign in on App Creator Login Page"
-                : "Sign in / Create Account"}
+                : requiredRole === "principal"
+                  ? "Sign in on Principal Login Page"
+                  : "Sign in / Create Account"}
             </Link>
 
-            {requiredRole === "admin" && (
+            {(requiredRole === "admin" || requiredRole === "principal") && (
               <Link
                 href="/"
                 className="block w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
@@ -130,7 +144,28 @@ export function WorkspaceAuthGate({ requiredRole, children }: WorkspaceAuthGateP
     );
   }
 
-  if (requiredRole === "admin" && user.role !== "admin") {
+  if (requiredRole !== user.role && !(requiredRole === "teacher" && user.role === "admin")) {
+    const loginTarget =
+      requiredRole === "admin"
+        ? "/creator-login"
+        : requiredRole === "principal"
+          ? "/principal-login"
+          : "/login";
+    const backHref =
+      user.role === "admin" ? "/admin" : user.role === "principal" ? "/principal" : "/dashboard";
+    const backLabel =
+      user.role === "admin"
+        ? "Back to Super Admin"
+        : user.role === "principal"
+          ? "Back to Principal Portal"
+          : "Back to Teacher Dashboard";
+    const roleLabel =
+      requiredRole === "admin"
+        ? "Super Admin"
+        : requiredRole === "principal"
+          ? "College Principal"
+          : "Teacher";
+
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
         <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-7 shadow-card text-center">
@@ -139,23 +174,23 @@ export function WorkspaceAuthGate({ requiredRole, children }: WorkspaceAuthGateP
           </div>
           <h2 className="mt-4 text-xl font-bold text-navy-900">Access Denied</h2>
           <p className="mt-1.5 text-sm text-slate-500">
-            This page is restricted to Super Admin accounts only. You are currently signed in as{" "}
+            This page is restricted to {roleLabel} accounts only. You are currently signed in as{" "}
             <span className="font-semibold text-navy-900">
               {user.username || user.email || user.name}
             </span>.
           </p>
           <div className="mt-6 space-y-2.5">
             <Link
-              href="/creator-login"
+              href={loginTarget}
               className="block w-full rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800"
             >
-              Sign in as App Creator
+              Sign in as {roleLabel}
             </Link>
             <Link
-              href="/dashboard"
+              href={backHref}
               className="block w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Back to Teacher Dashboard
+              {backLabel}
             </Link>
           </div>
         </div>

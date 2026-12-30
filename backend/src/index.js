@@ -8,9 +8,11 @@ import adminRoutes from "./routes/admin.js";
 import attendanceRoutes from "./routes/attendance.js";
 import authRoutes from "./routes/auth.js";
 import batchRoutes from "./routes/batches.js";
+import internalMarksRoutes from "./routes/internalMarks.js";
 import mandateRoutes from "./routes/mandates.js";
 import parentRoutes from "./routes/parent.js";
 import paymentRoutes from "./routes/payments.js";
+import principalRoutes from "./routes/principal.js";
 import studentRoutes from "./routes/students.js";
 import timetableRoutes from "./routes/timetable.js";
 import whatsappRoutes from "./routes/whatsapp.js";
@@ -47,12 +49,14 @@ app.use("/api/parent", parentRoutes);
 app.use("/api", workspaceRoutes);
 app.use("/api/students", studentRoutes);
 app.use("/api/batches", batchRoutes);
+app.use("/api/internal-marks", internalMarksRoutes);
 app.use("/api/timetable", timetableRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/mandates", mandateRoutes);
 app.use("/api/whatsapp", whatsappRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/principal", principalRoutes);
 
 app.post("/api/friday", async (req, res) => {
   try {

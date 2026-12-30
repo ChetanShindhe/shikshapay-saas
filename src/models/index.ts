@@ -3,6 +3,7 @@ export { AdminTransactionModel } from "./AdminTransaction";
 export { AppConfigModel } from "./AppConfig";
 export { AttendanceModel } from "./Attendance";
 export { BatchModel } from "./Batch";
+export { InternalExamModel } from "./InternalExam";
 export { MandateModel } from "./Mandate";
 export { PaymentModel } from "./Payment";
 export { PlanModel } from "./Plan";

@@ -9,6 +9,8 @@ import {
   AttendanceStatus,
   AuthUser,
   Batch,
+  InternalExam,
+  InternalMarkEntry,
   MandateRecord,
   PaymentRecord,
   PlanId,
@@ -43,6 +45,7 @@ interface PersistedState {
   payments: PaymentRecord[];
   mandates: MandateRecord[];
   timetableEntries: TimetableEntry[];
+  internalExams: InternalExam[];
   whatsappLogs: WhatsAppLog[];
   settings: TeacherSettings;
   subscription: TeacherSubscription;
@@ -65,6 +68,7 @@ function getDefaultState(): PersistedState {
     payments: [],
     mandates: [],
     timetableEntries: [],
+    internalExams: [],
     whatsappLogs: [],
     settings: {
       teacherName: "",
@@ -74,6 +78,7 @@ function getDefaultState(): PersistedState {
       instituteName: "",
       instituteCity: "",
       instituteAddress: "",
+      collegeCode: "",
       upiId: "",
       upiNumber: "",
       phonepeQrUrl: "",
@@ -133,6 +138,8 @@ interface AppContextValue extends PersistedState {
     password: string;
     instituteName: string;
     city?: string;
+    role?: "teacher" | "principal";
+    collegeCode?: string;
   }) => Promise<AuthUser>;
   logout: () => Promise<void>;
 
@@ -163,6 +170,23 @@ interface AppContextValue extends PersistedState {
     statuses: Record<string, AttendanceStatus>,
     alreadyNotifiedStudentIds?: string[]
   ) => Promise<{ presentCount: number; absentCount: number; sentLogs: WhatsAppLog[] }>;
+
+  saveInternalExam: (input: {
+    id?: string;
+    batchId: string;
+    semester?: string;
+    examName: string;
+    subject: string;
+    maxMarks: number;
+    passingMarks: number;
+    examDate: string;
+    marks: InternalMarkEntry[];
+    publish?: boolean;
+  }) => Promise<{ exam: InternalExam; sentLogs: WhatsAppLog[]; notifiedCount: number } | null>;
+  resendInternalMarks: (
+    examId: string
+  ) => Promise<{ exam: InternalExam; sentLogs: WhatsAppLog[]; notifiedCount: number } | null>;
+  deleteInternalExam: (examId: string) => Promise<boolean>;
 
   markPaymentPaid: (
     paymentId: string,
@@ -279,7 +303,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
 
         setUser(meRes.user);
-        if (meRes.user) {
+        if (meRes.user && meRes.user.role !== "principal") {
           await refreshState();
         }
       } finally {
@@ -297,7 +321,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refreshState]);
 
   useEffect(() => {
-    if (!user || typeof EventSource === "undefined") {
+    if (!user || user.role === "principal" || typeof EventSource === "undefined") {
       setRealtimeConnected(false);
       return;
     }
@@ -382,7 +406,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       setUser(res.user);
       setDbError(null);
-      await refreshState();
+      if (res.user.role !== "principal") {
+        await refreshState();
+      }
       return res.user;
     },
     [refreshState]
@@ -397,6 +423,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       password: string;
       instituteName: string;
       city?: string;
+      role?: "teacher" | "principal";
+      collegeCode?: string;
     }) => {
       const res = await apiFetch<{ user: AuthUser }>("/api/auth/register", {
         method: "POST",
@@ -1040,6 +1068,114 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [reportError]
   );
 
+  const saveInternalExam = useCallback(
+    async (input: {
+      id?: string;
+      batchId: string;
+      semester?: string;
+      examName: string;
+      subject: string;
+      maxMarks: number;
+      passingMarks: number;
+      examDate: string;
+      marks: InternalMarkEntry[];
+      publish?: boolean;
+    }) => {
+      try {
+        const res = await apiFetch<{
+          exam: InternalExam;
+          sentLogs: WhatsAppLog[];
+          notifiedCount: number;
+          whatsappUsedThisMonth?: number;
+        }>("/api/internal-marks", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+        setState((prev) => {
+          const exists = prev.internalExams.some((e) => e.id === res.exam.id);
+          return {
+            ...prev,
+            internalExams: exists
+              ? prev.internalExams.map((e) => (e.id === res.exam.id ? res.exam : e))
+              : [res.exam, ...prev.internalExams],
+            whatsappLogs:
+              res.sentLogs?.length > 0
+                ? [...res.sentLogs, ...prev.whatsappLogs]
+                : prev.whatsappLogs,
+            subscription:
+              typeof res.whatsappUsedThisMonth === "number"
+                ? { ...prev.subscription, whatsappUsedThisMonth: res.whatsappUsedThisMonth }
+                : prev.subscription,
+          };
+        });
+        return {
+          exam: res.exam,
+          sentLogs: res.sentLogs ?? [],
+          notifiedCount: res.notifiedCount ?? 0,
+        };
+      } catch (err) {
+        reportError(err, "Could not save internal marks");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const resendInternalMarks = useCallback(
+    async (examId: string) => {
+      try {
+        const res = await apiFetch<{
+          exam: InternalExam;
+          sentLogs: WhatsAppLog[];
+          notifiedCount: number;
+          whatsappUsedThisMonth?: number;
+        }>(`/api/internal-marks/${examId}/notify`, {
+          method: "POST",
+        });
+        setState((prev) => ({
+          ...prev,
+          internalExams: prev.internalExams.map((e) => (e.id === res.exam.id ? res.exam : e)),
+          whatsappLogs:
+            res.sentLogs?.length > 0
+              ? [...res.sentLogs, ...prev.whatsappLogs]
+              : prev.whatsappLogs,
+          subscription:
+            typeof res.whatsappUsedThisMonth === "number"
+              ? { ...prev.subscription, whatsappUsedThisMonth: res.whatsappUsedThisMonth }
+              : prev.subscription,
+        }));
+        return {
+          exam: res.exam,
+          sentLogs: res.sentLogs ?? [],
+          notifiedCount: res.notifiedCount ?? 0,
+        };
+      } catch (err) {
+        reportError(err, "Could not send internal marks notifications");
+        return null;
+      }
+    },
+    [reportError]
+  );
+
+  const deleteInternalExam = useCallback(
+    async (examId: string) => {
+      try {
+        await apiFetch<{ ok: boolean }>(`/api/internal-marks/${examId}`, {
+          method: "DELETE",
+        });
+        setState((prev) => ({
+          ...prev,
+          internalExams: prev.internalExams.filter((e) => e.id !== examId),
+        }));
+        return true;
+      } catch (err) {
+        reportError(err, "Could not delete internal exam");
+        return false;
+      }
+    },
+    [reportError]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -1083,6 +1219,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updatePlanDetails,
         updateAdminSettings,
         updateAdminCredentials,
+        saveInternalExam,
+        resendInternalMarks,
+        deleteInternalExam,
       }}
     >
       {children}

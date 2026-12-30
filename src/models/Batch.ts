@@ -17,6 +17,7 @@ const batchSchema = new Schema<Batch>(
       default: ["Mon", "Wed", "Fri", "Sat"],
     },
     academicYear: { type: String, default: "2026" },
+    semester: { type: String, default: "" },
     createdAt: { type: String, required: true },
   },
   CLEAN_SCHEMA_OPTIONS

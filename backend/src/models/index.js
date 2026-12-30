@@ -3,6 +3,7 @@ export { AdminTransactionModel } from "./AdminTransaction.js";
 export { AppConfigModel } from "./AppConfig.js";
 export { AttendanceModel } from "./Attendance.js";
 export { BatchModel } from "./Batch.js";
+export { InternalExamModel } from "./InternalExam.js";
 export { MandateModel } from "./Mandate.js";
 export { PaymentModel } from "./Payment.js";
 export { PlanModel } from "./Plan.js";

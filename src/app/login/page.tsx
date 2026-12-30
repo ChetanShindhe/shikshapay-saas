@@ -4,7 +4,17 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { AlertTriangle, ArrowRight, CheckCircle2, Loader2, Lock, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Loader2,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+  UserPlus,
+} from "lucide-react";
 import { getNoAutofillProps, PasswordField } from "@/components/auth/AuthInputs";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { useApp } from "@/context/AppContext";
@@ -174,7 +184,7 @@ export default function LoginPage() {
         </div>
 
         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-7 shadow-card sm:p-8">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-xl font-bold text-navy-900">
               {mode === "login" ? "Sign in to ShikshaPay" : "Create Teacher Account"}
             </h1>
@@ -187,9 +197,19 @@ export default function LoginPage() {
                 clearAuthForms();
                 setMode((m) => (m === "login" ? "register" : "login"));
               }}
-              className="text-xs font-semibold text-teal-700 hover:underline"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 shadow-sm transition-colors hover:border-teal-300 hover:bg-teal-100"
             >
-              {mode === "login" ? "New Tutor? Register" : "Back to Sign In"}
+              {mode === "login" ? (
+                <>
+                  <UserPlus className="h-3.5 w-3.5 text-teal-700" />
+                  New Tutor? Register
+                </>
+              ) : (
+                <>
+                  <ArrowRight className="h-3.5 w-3.5 text-teal-700" />
+                  Back to Sign In
+                </>
+              )}
             </button>
           </div>
           <p className="mt-1 text-sm text-slate-500">
@@ -431,35 +451,29 @@ export default function LoginPage() {
               </button>
             </form>
           )}
-
-          <div className="mt-6 rounded-xl border border-teal-100 bg-teal-50/70 p-3.5 text-xs text-teal-900">
-            <div className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4 text-teal-600" />
-              Want to preview the Parent View?
-            </div>
-            <p className="mt-1 text-teal-800/80">
-              Parents don&apos;t need a login.{" "}
-              <Link href="/parent/demo-aarav-sharma" className="font-semibold underline">
-                Open Parent Action Portal →
-              </Link>
-            </p>
-          </div>
         </div>
 
         <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-500">
           <ShieldCheck className="h-4 w-4 text-teal-600" />
           Powered by Next.js Node.js APIs &amp; MongoDB Atlas
         </p>
-        <p className="mt-2 text-center text-xs text-slate-500">
-          Are you the App Creator?{" "}
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <Link
+            href="/principal-login"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-semibold text-indigo-800 shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-100"
+          >
+            <Building2 className="h-4 w-4 text-indigo-600" />
+            Principal Portal Login
+          </Link>
           <Link
             href={nextPath ? `/creator-login?next=${encodeURIComponent(nextPath)}` : "/creator-login"}
-            className="font-semibold text-purple-700 hover:underline"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2.5 text-xs font-semibold text-purple-800 shadow-sm transition-colors hover:border-purple-300 hover:bg-purple-100"
           >
-            App Creator Login →
+            <ShieldCheck className="h-4 w-4 text-purple-600" />
+            App Creator Login
           </Link>
-        </p>
-        <p className="mt-2 text-center text-xs text-slate-500">
+        </div>
+        <p className="mt-3 text-center text-xs text-slate-500">
           <Link href="/privacy" className="font-semibold text-teal-700 hover:underline">
             Privacy Policy
           </Link>
